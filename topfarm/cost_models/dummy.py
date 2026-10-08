@@ -52,7 +52,7 @@ class DummyCostPlotComp(XYPlotComp):
         opt_x, opt_y = np.array(self.optimal).T[0:2]
         XYPlotComp.init_plot(self, boundary)
         for c, optx, opty in zip(self.colors, opt_x, opt_y):
-            plt.plot(optx, opty, 'ko', ms=6)
-            plt.plot(optx, opty, 'o', color=c, ms=4)
-        plt.plot([], [], 'o', color='k', markeredgecolor='k',
-                 markerfacecolor='#00000000', ms=6, label='Optimal position')
+            self.ax.plot(optx, opty, 'ko', ms=6)
+            self.ax.plot(optx, opty, 'o', color=c, ms=4)
+        self.ax.plot([], [], 'o', color='k', markeredgecolor='k',
+                     markerfacecolor='#00000000', ms=6, label='Optimal position')

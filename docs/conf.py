@@ -20,6 +20,27 @@ import os
 import sys
 sys.path.insert(0, os.path.join(os.path.abspath('.'), '..'))
 
+# jax/XLA logs a noisy AOT-vs-runtime CPU feature mismatch warning via C++ (absl/glog)
+# logging that bypasses Python's warnings/logging modules entirely.
+os.environ.setdefault('TF_CPP_MIN_LOG_LEVEL', '3')
+os.environ.setdefault('GLOG_minloglevel', '3')
+os.environ.setdefault('JAX_PLATFORMS', 'cpu')
+os.environ.setdefault('PIP_DISABLE_PIP_VERSION_CHECK', '1')
+
+# Work around a broken/malformed certificate in the Windows certificate store
+import ssl
+_orig_load_default_certs = ssl.SSLContext.load_default_certs
+
+
+def _load_default_certs_tolerant(self, *args, **kwargs):
+    try:
+        _orig_load_default_certs(self, *args, **kwargs)
+    except ssl.SSLError:
+        pass
+
+
+ssl.SSLContext.load_default_certs = _load_default_certs_tolerant
+
 nbsphinx_allow_errors = True
 
 from topfarm import __version__
@@ -113,8 +134,11 @@ napolean_use_rtype = False
 # We execute all notebooks, exclude the slow ones using 'exclude_patterns'
 nbsphinx_execute = 'auto'
 
-# Use this kernel instead of the one stored in the notebook metadata:
-#nbsphinx_kernel_name = 'python3'
+from ipykernel.kernelspec import install as _install_kernelspec
+nbsphinx_kernel_name = 'topfarm-docs-build'
+_install_kernelspec(user=True, kernel_name=nbsphinx_kernel_name, display_name='TopFarm docs build')
+
+nbsphinx_execute_arguments = ['--matplotlib=inline']
 
 # List of arguments to be passed to the kernel that executes the notebooks:
 # nbsphinx_execute_arguments = []

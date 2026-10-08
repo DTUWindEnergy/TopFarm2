@@ -42,6 +42,12 @@ Start with **Fundamentals** if you are new to TOPFARM.
 | [economic_cost_models.ipynb](economic_cost_models.ipynb) | CAPEX/OPEX cost models and NPV optimization |
 | [cables.ipynb](cables.ipynb) | Cable layout cost as part of the objective |
 
+## Sustainability & Emissions
+
+| Notebook | Description |
+|----------|-------------|
+| [co2_emissions.ipynb](co2_emissions.ipynb) | Simplified LCA manufacturing, O&M vessel, and grid-displacement CO2 as separate cost-model components |
+
 ## Site-Specific
 
 | Notebook | Description |
@@ -49,15 +55,3 @@ Start with **Fundamentals** if you are new to TOPFARM.
 | [bathymetry.ipynb](bathymetry.ipynb) | Offshore layout with bathymetry-dependent foundation costs |
 | [example_randomize_type_and_position_with_specific_boundaries.ipynb](example_randomize_type_and_position_with_specific_boundaries.ipynb) | Random-search driver with type and position randomization |
 
-## Running the Notebooks
-
-```bash
-pip install topfarm jupyter
-jupyter notebook
-```
-
-All notebooks assume PyWake is installed for wake modelling:
-
-```bash
-pip install py_wake
-```

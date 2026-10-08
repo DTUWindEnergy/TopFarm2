@@ -80,6 +80,8 @@ class XYPlotComp(ExplicitComponent):
 
         if ax is None:
             self._fig, self._ax = plt.subplots()
+            if self._use_notebook:
+                plt.close(self._fig)
         else:
             self._ax = ax
             self._fig = ax.figure
@@ -208,10 +210,6 @@ class XYPlotComp(ExplicitComponent):
 
                 self._last_num_cases = rec.num_cases
 
-                if not hasattr(self, "_display_id"):
-                    self._display_id = str(uuid.uuid4())
-                    display(self._fig, display_id=self._display_id)
-
             # find limits
 
             def get_lim(key):
@@ -246,8 +244,14 @@ class XYPlotComp(ExplicitComponent):
             self.ax.legend(loc=self.legendloc)
 
             if self._use_notebook:
-                from IPython.display import update_display
-                update_display(self._fig, display_id=self._display_id)
+                if not hasattr(self, "_display_id"):
+                    self._display_id = str(uuid.uuid4())
+                    display(self._fig, display_id=self._display_id)
+                else:
+                    from IPython.display import update_display
+                    update_display(self._fig, display_id=self._display_id)
+                if plt.fignum_exists(self._fig.number):
+                    plt.close(self._fig)
                 import time
                 time.sleep(self.delay)
             else:

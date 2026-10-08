@@ -100,6 +100,7 @@ Package Documentation
 	:caption: Contents
 
         installation
+        notebooks/ChangeLog
         user_guide
         basic_examples
         advanced_examples
