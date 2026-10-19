@@ -38,7 +38,12 @@ external_drivers = [
 pymoo = "*"
 
 [tool.pixi.feature.external_drivers.pypi-dependencies]
-modopt = { git = "https://github.com/lsdolab/modopt.git", rev = "65c7e272b8d75b39c9360c15a95deb3d70753958", extras = ["open_source_optimizers"] }
+# rev bumped from 65c7e272b8d75b39c9360c15a95deb3d70753958: that commit pins modopt's own
+# array_manager dependency to a "modopt" branch/tag which no longer exists upstream (the
+# array_manager repo now only has "main", no tags), breaking the solve. This rev is
+# upstream's own minimal fix for exactly that (single-line change: array_manager@modopt ->
+# array_manager@main), with no other changes bundled in.
+modopt = { git = "https://github.com/lsdolab/modopt.git", rev = "501eb352e5cd422db7657e65a95fd9b28f01952c", extras = ["open_source_optimizers"] }
 
 [build-system]
 requires = ["hatchling>=1.21", "hatch-vcs"]

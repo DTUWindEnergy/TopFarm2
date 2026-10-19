@@ -18,7 +18,7 @@ should use the public GitHub mirror:
    pre-commit install
    ```
 
-3. Create a branch from `master`.
+3. Create a branch from `main`.
 4. Open a pull request against `DTUWindEnergy/TopFarm2`.
 
 A DTU maintainer will review the PR on GitHub and apply accepted changes to

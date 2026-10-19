@@ -100,7 +100,7 @@ trigger_hub_test:
     project: TOPFARMPrivate/triggerhub/topfarmtriggers
     strategy: depend
   only:
-    - master
+    - main
 
 # ===== TEST TOPFARM DEPLOY =====
 test_topfarm_deploy:
@@ -115,7 +115,7 @@ test_topfarm_deploy:
   tags: # only runners with this tag can do the job [3]
     - linux
   only:
-    - master
+    - main
 
 # ===== BUILD WHEELS AND UPLOAD TO PYPI =====
 pypi_deploy:
@@ -163,7 +163,7 @@ pages: # "pages" is a job specifically for GitLab pages [1]
     paths:
       - public
   only:
-    - master
+    - main
     - /^test_doc.*/
   tags: # only runners with this tag can do the job [3]
     - linux
