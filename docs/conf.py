@@ -43,6 +43,12 @@ ssl.SSLContext.load_default_certs = _load_default_certs_tolerant
 
 nbsphinx_allow_errors = True
 
+# Read the Docs is a lightweight, pip-only mirror of the docs - it doesn't have the full
+# pixi-managed scientific stack (py_wake, optiwindnet, pyoptsparse, ...) that GitLab CI uses
+# to actually execute every notebook, and doesn't need to: notebook execution/testing
+# already happens on GitLab, so this just renders the notebooks' source (no live output).
+on_rtd = os.environ.get('READTHEDOCS') == 'True'
+
 from topfarm import __version__
 from topfarm import __release__
 
@@ -113,11 +119,18 @@ language = 'en'
 exclude_patterns = [
     'notebooks/.ipynb_checkpoints/*.ipynb',
     'build/*',
-    "notebooks/layout_and_loads.ipynb",  # gives error from tensorflow on synnefo machine
-    "notebooks/wake_steering_and_loads.ipynb",  # ok but many warnings from tensorflow
-    "notebooks/wind_farm_cluster.ipynb",  # too long runtime
     "notebooks/MongoDB_recorder.ipynb",  # deprecated
 ]
+
+if not on_rtd:
+    # These are only excluded from *execution* (tensorflow warnings/errors, long runtime) -
+    # on Read the Docs notebooks are never executed (see `on_rtd` above), so none of these
+    # reasons apply there; excluding them anyway would just produce dead toctree entries.
+    exclude_patterns += [
+        "notebooks/layout_and_loads.ipynb",  # gives error from tensorflow on synnefo machine
+        "notebooks/wake_steering_and_loads.ipynb",  # ok but many warnings from tensorflow
+        "notebooks/wind_farm_cluster.ipynb",  # too long runtime
+    ]
 
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = 'sphinx'
@@ -131,14 +144,18 @@ napolean_use_rtype = False
 # -- Options for nbsphinx -----------------------------------------------------
 
 # Execute notebooks before conversion: 'always', 'never', 'auto' (default)
-# We execute all notebooks, exclude the slow ones using 'exclude_patterns'
-nbsphinx_execute = 'auto'
+# We execute all notebooks, exclude the slow ones using 'exclude_patterns' - except on
+# Read the Docs, which never executes notebooks (see `on_rtd` above).
+if on_rtd:
+    nbsphinx_execute = 'never'
+else:
+    nbsphinx_execute = 'auto'
 
-from ipykernel.kernelspec import install as _install_kernelspec
-nbsphinx_kernel_name = 'topfarm-docs-build'
-_install_kernelspec(user=True, kernel_name=nbsphinx_kernel_name, display_name='TopFarm docs build')
+    from ipykernel.kernelspec import install as _install_kernelspec
+    nbsphinx_kernel_name = 'topfarm-docs-build'
+    _install_kernelspec(user=True, kernel_name=nbsphinx_kernel_name, display_name='TopFarm docs build')
 
-nbsphinx_execute_arguments = ['--matplotlib=inline']
+    nbsphinx_execute_arguments = ['--matplotlib=inline']
 
 # List of arguments to be passed to the kernel that executes the notebooks:
 # nbsphinx_execute_arguments = []

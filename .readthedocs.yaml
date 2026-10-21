@@ -1,0 +1,35 @@
+# Read the Docs configuration file
+# See https://docs.readthedocs.io/en/stable/config-file/v2.html for details
+
+# This is a lightweight, pip-only mirror build: it doesn't execute notebooks (that
+# already happens on GitLab CI, which uses the full pixi-managed scientific stack), so it
+# doesn't need the conda-only packages (gdal, cyipopt, pyoptsparse, ...) that stack
+# requires - just TopFarm's regular pip dependencies plus the "docs" extra.
+
+version: 2
+
+build:
+  os: ubuntu-24.04
+  tools:
+    python: "3.13"
+  apt_packages:
+    - pandoc
+  jobs:
+    post_checkout:
+      # Ensure the repo isn't shallow so hatch-vcs can see the history/tags
+      - git fetch --unshallow || true
+      - git fetch --tags
+
+# Build documentation in the "docs/" directory with Sphinx
+sphinx:
+   configuration: docs/conf.py
+
+# Optionally, but recommended,
+# declare the Python requirements required to build your documentation
+# See https://docs.readthedocs.io/en/stable/guides/reproducible-builds.html
+python:
+  install:
+    - method: pip
+      path: .
+      extra_requirements:
+        - docs

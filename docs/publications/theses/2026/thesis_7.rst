@@ -1,7 +1,7 @@
 .. thesis_7:
 
 Coupled wind farm layout and visual impact optimization together with socio-technical theory: A mixed-method approach.
-===============================================================================================================
+======================================================================================================================
 
 **Abstract**
 

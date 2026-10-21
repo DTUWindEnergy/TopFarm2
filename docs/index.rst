@@ -1,4 +1,5 @@
 .. TOPFARM documentation master file.
+
 Welcome to TOPFARM
 ===========================================
 .. container:: topfarm-logo-frontpage
@@ -35,8 +36,18 @@ The calculations for the wind farm interactions are done through PyWake, which i
 
 TOPFARM comes with many built-in wake and cost models that were designed to accurately represent the optimization problem at hand. However, the tool is very flexible, and users are also able to perform custom optimizations as well.
 
-For installation instructions, please see the :ref:`Installation Guide <installation>`. The base code is open-source and freely available on `GitLab 
-<https://gitlab.windenergy.dtu.dk/TOPFARM/TopFarm2>`_ (MIT license).
+For installation instructions, please see the :ref:`Installation Guide <installation>`. The base code is open-source (MIT license).
+
+Source code repository and issue tracker:
+    `GitLab Repository <https://gitlab.windenergy.dtu.dk/TOPFARM/TopFarm2>`_
+    (mirror: `GitHub Repository <https://github.com/DTUWindEnergy/TopFarm2>`_)
+
+Documentation:
+    `GitLab Pages <https://topfarm.pages.windenergy.dtu.dk/TopFarm2>`_
+    (mirror: `Read the Docs <https://topfarm2.readthedocs.io>`_)
+
+License:
+    `MIT <https://gitlab.windenergy.dtu.dk/TOPFARM/TopFarm2/blob/main/LICENSE>`_
 
 Getting Started
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -61,7 +72,7 @@ or by volunteering to resolve an issue already in the queue.
 Citation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 If you are using TOPFARM, please cite it using:
-    Mads M. Pedersen, Mikkel Friis-Møller, Pierre-Elouan Réthoré, Ernestas Simutis, Riccardo Riva, Julian Quick, Nikolay Krasimirov Dimitrov, Jenni Rinker, & Katherine Dykes. (2025). DTUWindEnergy/TopFarm2: Release of v2.6.1 (v2.6.1). Zenodo. https://doi.org/10.5281/zenodo.17540961
+    Mads M. Pedersen, Mikkel Friis-Møller, Pierre-Elouan Réthoré, Ernestas Simutis, Riccardo Riva, Julian Quick, Nikolay Krasimirov Dimitrov, Jenni Rinker, & Katherine Dykes. (2025). DTUWindEnergy/TopFarm2: Release of v2.6.1 (Version v2.6.1) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.17540961
 
 or
 
@@ -91,6 +102,8 @@ or
                      anchor=swh:1:rel:6a7020bd9717aabad26630b0c1dafde08447fe5b;
                      path=DTUWindEnergy-TopFarm2-fc9cb8d},
    }
+
+You can also cite all versions using the concept DOI `10.5281/zenodo.3247031 <https://doi.org/10.5281/zenodo.3247031>`_, which always resolves to the latest release.
 
 
 Package Documentation

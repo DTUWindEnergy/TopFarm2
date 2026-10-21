@@ -372,7 +372,7 @@ class LogSumExpMax(SmoothMax):
     ----------
     base : float
         smoothing factor ]0;inf[. higher number gives more smooth transition
-        For two numbers, (a,b), the smoothing approximately starts when |a-b| < 4*base
+        For two numbers, (a,b), the smoothing approximately starts when \\|a-b\\| < 4*base
     """
 
     def __str__(self):

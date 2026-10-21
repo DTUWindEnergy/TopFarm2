@@ -33,6 +33,18 @@ external_drivers = [
   "pyoptsparse",
 ]
 
+# Pure-pip Sphinx toolchain for building the docs without the full pixi/conda stack
+# (gdal, cyipopt, pyoptsparse, ...) - used by the Read the Docs mirror, which doesn't
+# execute notebooks (that already happens on GitLab CI) so doesn't need them anyway.
+docs = [
+  "sphinx>=7.4.7,<8",
+  "sphinx_rtd_theme>=3.0.1,<4",
+  "nbsphinx>=0.9.5,<0.10",
+  "nbconvert>=7.16.4,<8",
+  "sphinx-tags>=0.0.0,<1",
+  "pypandoc>=1.14,<2",
+]
+
 
 [tool.pixi.feature.external_drivers.dependencies]
 pymoo = "*"

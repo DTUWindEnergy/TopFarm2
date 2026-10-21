@@ -61,10 +61,14 @@ pip install git+https://gitlab.windenergy.dtu.dk/TOPFARM/TopFarm2.git
 
 See the [Installation Guide](https://topfarm.pages.windenergy.dtu.dk/TopFarm2/installation.html) for Conda environments, developer setup, and troubleshooting.
 
+### Source Code
+
+The source code and issue tracker are hosted on [GitLab](https://gitlab.windenergy.dtu.dk/TOPFARM/TopFarm2) (mirror: [GitHub](https://github.com/DTUWindEnergy/TopFarm2)).
+
 ### Documentation
 
 Full documentation, notebooks, and examples are at:
-**https://topfarm.pages.windenergy.dtu.dk/TopFarm2**
+**https://topfarm.pages.windenergy.dtu.dk/TopFarm2** (mirror: [Read the Docs](https://topfarm2.readthedocs.io))
 
 ### Contributing
 
@@ -74,4 +78,6 @@ Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before
 
 If you use TOPFARM in your research, please cite:
 
-> Rethore, P.-E. et al. *TOPFARM: Multi-fidelity Optimization of Wind Farms*. Zenodo. https://doi.org/10.5281/zenodo.3247031
+> Mads M. Pedersen, Mikkel Friis-Møller, Pierre-Elouan Réthoré, Ernestas Simutis, Riccardo Riva, Julian Quick, Nikolay Krasimirov Dimitrov, Jenni Rinker, & Katherine Dykes. (2025). DTUWindEnergy/TopFarm2: Release of v2.6.1 (Version v2.6.1) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.17540961
+
+You can also cite all versions using the concept DOI [10.5281/zenodo.3247031](https://doi.org/10.5281/zenodo.3247031), which always resolves to the latest release.
