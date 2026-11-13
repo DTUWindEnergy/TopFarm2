@@ -60,6 +60,9 @@ test_topfarm_all_py_versions:
 # ===== TEST TOPFARM ON WINDOWS =====
 test_topfarm_windows:
   image: registry.windenergy.dtu.dk/dockerimages/windows-pixi:ltsc2019
+  before_script:
+    - pixi self-update  # the image's pixi lags ghcr.io/prefix-dev/pixi:latest used by the Linux jobs
+    - pixi --version
   script:
     - pixi run -e default-windows pip install .[tensorflow]
     - pixi run -e default-windows test-latest
@@ -78,6 +81,9 @@ test_topfarm_windows:
 # ===== TEST TOPFARM ON WINDOWS ALL PYTHON VERSIONS =====
 test_topfarm_windows_all_py_versions:
   image: registry.windenergy.dtu.dk/dockerimages/windows-pixi:ltsc2019
+  before_script:
+    - pixi self-update  # the image's pixi lags ghcr.io/prefix-dev/pixi:latest used by the Linux jobs
+    - pixi --version
   script:
     - pixi run -e default-windows pip install .
     - pixi run -e default-windows test-all
