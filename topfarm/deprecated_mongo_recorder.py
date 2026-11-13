@@ -11,7 +11,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib as mpl
 from matplotlib import animation
-# from six import iteritems
 from openmdao.recorders.case_recorder import CaseRecorder
 from openmdao.core.driver import Driver
 from openmdao.core.system import System

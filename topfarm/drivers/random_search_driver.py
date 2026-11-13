@@ -1,5 +1,4 @@
 from openmdao.core.driver import Driver, RecordingDebugging
-from six import iteritems
 import numpy as np
 from openmdao.core.analysis_error import AnalysisError
 import topfarm
@@ -87,7 +86,7 @@ class RandomSearchDriver(Driver):
         # Size design variables.
         desvars = self._designvars
         count = 0
-        for name, meta in iteritems(desvars):
+        for name, meta in desvars.items():
             size = meta['size']
             self._desvar_idx[name] = (count, count + size)
             count += size
@@ -99,7 +98,7 @@ class RandomSearchDriver(Driver):
         desvar_vals = self.get_design_var_values()
 
         # Figure out bounds vectors and initial design vars
-        for name, meta in iteritems(desvars):
+        for name, meta in desvars.items():
             i, j = self._desvar_idx[name]
             lower_bound[i:j] = meta['lower']
             upper_bound[i:j] = meta['upper']
@@ -114,7 +113,7 @@ class RandomSearchDriver(Driver):
         # Initial Design Vars
         desvar_vals = self.get_design_var_values()
         i = 0
-        for name, meta in iteritems(self._designvars):
+        for name, meta in self._designvars.items():
             size = meta['size']
             x0[i:i + size] = desvar_vals[name]
             i += size
@@ -125,7 +124,7 @@ class RandomSearchDriver(Driver):
 
         desvar_info = [
             (name, *self._desvar_idx[name], lower_bound, upper_bound)
-            for name, _ in iteritems(desvars)
+            for name, _ in desvars.items()
         ]
         desvar_dict = {name: (x0[i:j].copy(), lbound[i:j], ubound[i:j]) for (name, i, j, lbound, ubound) in desvar_info}
         start = time.time()
@@ -231,7 +230,7 @@ class RandomSearchDriver(Driver):
                     model._clear_iprint()
                     success = 0
 
-                for name, val in iteritems(self.get_objective_values()):
+                for name, val in self.get_objective_values().items():
                     obj = val
                     break
 
@@ -248,7 +247,7 @@ class RandomSearchDriver(Driver):
                 model._clear_iprint()
                 success = 0
 
-            for name, val in iteritems(self.get_objective_values()):
+            for name, val in self.get_objective_values().items():
                 obj = val
                 break
         return obj, success

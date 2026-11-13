@@ -6,7 +6,6 @@ Created on Thu Oct 27 09:40:49 2022
 """
 
 from openmdao.core.driver import Driver, RecordingDebugging
-from six import iteritems
 import numpy as np
 from openmdao.core.analysis_error import AnalysisError
 
@@ -81,7 +80,7 @@ class SGDDriver(Driver):
         # Size design variables.
         desvars = self._designvars
         count = 0
-        for name, meta in iteritems(desvars):
+        for name, meta in desvars.items():
             size = meta['size']
             self._desvar_idx[name] = (count, count + size)
             count += size
@@ -93,7 +92,7 @@ class SGDDriver(Driver):
         desvar_vals = self.get_design_var_values()
 
         # Figure out bounds vectors and initial design vars
-        for name, meta in iteritems(desvars):
+        for name, meta in desvars.items():
             i, j = self._desvar_idx[name]
             lower_bound[i:j] = meta['lower']
             upper_bound[i:j] = meta['upper']
@@ -104,7 +103,7 @@ class SGDDriver(Driver):
         # Initial Design Vars
         desvar_vals = self.get_design_var_values()
         i = 0
-        for name, meta in iteritems(self._designvars):
+        for name, meta in self._designvars.items():
             size = meta['size']
             x0[i:i + size] = desvar_vals[name]
             i += size
@@ -113,7 +112,7 @@ class SGDDriver(Driver):
         n_iter = 0
 
         desvar_info = [(name, *self._desvar_idx[name], lower_bound, upper_bound)
-                       for name, _ in iteritems(desvars)]
+                       for name, _ in desvars.items()]
         desvar_dict = {name: (x0[i:j].copy(), lbound[i:j], ubound[i:j]) for (name, i, j, lbound, ubound) in desvar_info}
 
         self.obj_list = list(self._objs)
@@ -205,7 +204,7 @@ class SGDDriver(Driver):
                 model._clear_iprint()
                 success = 0
 
-            for name, val in iteritems(self.get_objective_values()):
+            for name, val in self.get_objective_values().items():
                 obj = val
                 break
 
