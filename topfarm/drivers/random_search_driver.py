@@ -5,6 +5,7 @@ import topfarm
 from topfarm.constants import CONSTRAINT_PENALTY
 import time
 from openmdao.utils.concurrent_utils import concurrent_eval
+from topfarm.drivers._openmdao_utils import desvar_bounds, set_design_vars
 from typing import Callable, Dict, List, Optional, Tuple
 
 
@@ -83,11 +84,12 @@ class RandomSearchDriver(Driver):
         """
         model = self._problem().model
 
-        # Size design variables.
+        # Discrete variables have size zero in OpenMDAO metadata; use their values.
+        desvar_vals = self.get_design_var_values()
         desvars = self._designvars
         count = 0
-        for name, meta in desvars.items():
-            size = meta['size']
+        for name in desvars:
+            size = np.size(desvar_vals[name])
             self._desvar_idx[name] = (count, count + size)
             count += size
 
@@ -95,13 +97,11 @@ class RandomSearchDriver(Driver):
         upper_bound = np.empty((count, ))
 
         x0 = np.empty(count)
-        desvar_vals = self.get_design_var_values()
 
         # Figure out bounds vectors and initial design vars
-        for name, meta in desvars.items():
+        for name in desvars:
             i, j = self._desvar_idx[name]
-            lower_bound[i:j] = meta['lower']
-            upper_bound[i:j] = meta['upper']
+            lower_bound[i:j], upper_bound[i:j] = desvar_bounds(self, name)
             x0[i:j] = desvar_vals[name]
         max_iter = self.options['max_iter'] or 1e20
         max_time = self.options['max_time'] or 1e20
@@ -113,8 +113,8 @@ class RandomSearchDriver(Driver):
         # Initial Design Vars
         desvar_vals = self.get_design_var_values()
         i = 0
-        for name, meta in self._designvars.items():
-            size = meta['size']
+        for name in self._designvars:
+            size = np.size(desvar_vals[name])
             x0[i:i + size] = desvar_vals[name]
             i += size
 
@@ -214,9 +214,7 @@ class RandomSearchDriver(Driver):
         model = self._problem().model
         success = 1
 
-        for name in self._designvars:
-            i, j = self._desvar_idx[name]
-            self.set_design_var(name, x[i:j])
+        set_design_vars(self, x, self._desvar_idx)
 
         # Execute the model
         if record:

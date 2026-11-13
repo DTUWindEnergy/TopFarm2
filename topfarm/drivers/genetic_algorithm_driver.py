@@ -24,16 +24,14 @@ import os
 import copy
 
 import numpy as np
-try:
-    from pyDOE2 import lhs
-except ModuleNotFoundError:
-    from pyDOE3 import lhs
+from pydoe import lhs
 
 import openmdao
 from openmdao.core.driver import Driver, RecordingDebugging
 from openmdao.utils.concurrent_utils import concurrent_eval
 from openmdao.utils.mpi import MPI
 from openmdao.core.analysis_error import AnalysisError
+from topfarm.drivers._openmdao_utils import constraint_bounds, desvar_bounds, set_design_vars
 
 
 class SimpleGADriver(Driver):
@@ -211,11 +209,12 @@ class SimpleGADriver(Driver):
         Pm = self.options['Pm']  # if None, it will be calculated in execute_ga()
         Pc = self.options['Pc']
 
-        # Size design variables.
+        # Discrete variables have size zero in OpenMDAO metadata; use their values.
+        desvar_vals = self.get_design_var_values()
         desvars = self._designvars
         count = 0
-        for name, meta in desvars.items():
-            size = meta['size']
+        for name in desvars:
+            size = np.size(desvar_vals[name])
             self._desvar_idx[name] = (count, count + size)
             count += size
 
@@ -225,18 +224,15 @@ class SimpleGADriver(Driver):
         bits = np.empty((count, ), dtype=int)
         x0 = np.empty(count)
 
-        desvar_vals = self.get_design_var_values()
-
         # Figure out bounds vectors and initial design vars
-        for name, meta in desvars.items():
+        for name in desvars:
             i, j = self._desvar_idx[name]
-            lower_bound[i:j] = meta['lower']
-            upper_bound[i:j] = meta['upper']
+            lower_bound[i:j], upper_bound[i:j] = desvar_bounds(self, name)
             x0[i:j] = desvar_vals[name]
 
         # Bits of resolution
         abs2prom = model._var_abs2meta['output']
-        for name, meta in desvars.items():
+        for name in desvars:
             i, j = self._desvar_idx[name]
 
             if name in user_bits:
@@ -267,10 +263,7 @@ class SimpleGADriver(Driver):
 
         # Pull optimal parameters back into framework and re-run, so that
         # framework is left in the right final state
-        for name in desvars:
-            i, j = self._desvar_idx[name]
-            val = desvar_new[i:j]
-            self.set_design_var(name, val)
+        set_design_vars(self, desvar_new, self._desvar_idx)
 
         with RecordingDebugging('SimpleGA', self.iter_count, self) as rec:
             model._solve_nonlinear()
@@ -366,12 +359,7 @@ class SimpleGADriver(Driver):
             obj_weights = {name: 1. for name in objs.keys()}
         sum_weights = sum(obj_weights.values())
 
-        for name in self._designvars:
-            i, j = self._desvar_idx[name]
-            self.set_design_var(name, x[i:j])
-
-        # a very large number, but smaller than the result of nan_to_num in Numpy
-        almost_inf = np.inf
+        set_design_vars(self, x, self._desvar_idx)
 
         # Execute the model
         with RecordingDebugging('SimpleGA', self.iter_count, self) as rec:
@@ -411,17 +399,18 @@ class SimpleGADriver(Driver):
             else:
                 constraint_violations = np.array([])
                 for name, val in self.get_constraint_values().items():
-                    con = self._cons[name]
-                    # The not used fields will either None or a very large number
-                    if (con['lower'] is not None) and (con['lower'] > -almost_inf):
-                        diff = val - con['lower']
-                        violation = np.array([0. if d >= 0 else abs(d) for d in diff])
-                    elif (con['upper'] is not None) and (con['upper'] < almost_inf):
-                        diff = val - con['upper']
-                        violation = np.array([0. if d <= 0 else abs(d) for d in diff])
-                    elif (con['equals'] is not None) and (abs(con['equals']) < almost_inf):
-                        diff = val - con['equals']
-                        violation = np.absolute(diff)
+                    # Bounds in the same driver-scaled space as val; unused ones are None
+                    lower, upper, equals = constraint_bounds(self, name)
+                    violation = np.zeros_like(val)
+                    if equals is not None:
+                        violation = np.where(np.isfinite(equals), np.abs(val - equals), 0.)
+                    else:
+                        # Mixed scaling signs can put different elements on opposite sides.
+                        # Mask unbounded elements individually and check both sides.
+                        if lower is not None:
+                            violation += np.maximum(np.where(np.isfinite(lower), lower - val, 0.), 0.)
+                        if upper is not None:
+                            violation += np.maximum(np.where(np.isfinite(upper), val - upper, 0.), 0.)
                     constraint_violations = np.hstack((constraint_violations, violation))
                 fun = obj + penalty * sum(np.power(constraint_violations, exponent))
             # Record after getting obj to assure they have
