@@ -2,7 +2,6 @@ import importlib
 import os
 import pkgutil
 import warnings
-import mock
 import pytest
 import topfarm
 import matplotlib.pyplot as plt
@@ -34,7 +33,7 @@ def print_main_modules():
 
 
 @pytest.mark.parametrize("module", get_main_modules())
-def test_main(module):
+def test_main(module, monkeypatch):
     def no_show(*args, **kwargs):
         pass
     plt.show = no_show  # disable plt show that requires the user to close the plot
@@ -44,9 +43,10 @@ def test_main(module):
 
     try:
         EasyDriverBase.max_iter = 1
-        with mock.patch.object(module, "__name__", "__main__"):
-            with mock.patch.object(module, "print", no_print):
-                getattr(module, 'main')()
+        monkeypatch.setattr(module, "__name__", "__main__")
+        # modules have no own 'print' attribute; shadow the builtin at module level
+        monkeypatch.setattr(module, "print", no_print, raising=False)
+        getattr(module, 'main')()
     except Exception as e:
         raise type(e)(str(e) + ' in %s.main' % module.__name__).with_traceback(sys.exc_info()[2])
     finally:
