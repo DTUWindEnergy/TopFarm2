@@ -14,6 +14,12 @@ def no_show(*args, **kwargs):  # fmt:skip
     pass
 
 
+def no_pause(*args, **kwargs):  # fmt:skip
+    # TopFarm's plot components pause after every update (0.05 s by default); under the Agg backend
+    # that is pure sleeping, which made the notebook tests spend most of their time idle
+    pass
+
+
 plt.show = no_show  # disable plt show that requires the user to close the plot
 plt.ioff()
 
@@ -49,7 +55,7 @@ grouped_notebooks = [
     ids=[os.path.basename(nb.filename) for nb in notebooks],
 )
 def test_notebooks(notebook):
-    with patch("matplotlib.pyplot.show", no_show):
+    with patch("matplotlib.pyplot.show", no_show), patch("matplotlib.pyplot.pause", no_pause):
         try:
             notebook.check_code()
             notebook.check_links()
