@@ -216,7 +216,8 @@ def is_point_in_rectangle(point, rect, tolerance=0):
     for i in range(4):
         edge = rect_shifted[(i + 1) % 4] - rect_shifted[i]
         to_point = point_shifted - rect_shifted[i]
-        cross_product = np.cross(edge, to_point)
+        # z-component of the 2D cross product (np.cross no longer accepts 2D vectors in NumPy>=2.0)
+        cross_product = edge[0] * to_point[1] - edge[1] * to_point[0]
 
         # Calculate the tolerance adjustment based on the edge length
         edge_length = np.linalg.norm(edge)
