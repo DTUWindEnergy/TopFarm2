@@ -1,5 +1,6 @@
 import numpy as np
 import multiprocessing
+import sys
 import threading
 from topfarm.tests.test_files import xy3tb
 from topfarm.easy_drivers import EasyScipyOptimizeDriver
@@ -14,6 +15,7 @@ class ParallelRunner():
         processes : int or None, optional
             Number of processes passed to multiprocessing.Pool
         """
+        self._start_method = multiprocessing.get_start_method()
         self.pool = multiprocessing.Pool(processes)
 
     def __call__(self, state_lst, seq_runner):
@@ -37,6 +39,7 @@ class ParallelRunner():
             all results
         """
 
+        self._check_importable(seq_runner)
         indexes = np.round(np.linspace(0, len(state_lst), self.pool._processes + 1)).astype(int)
         seq_lst = [state_lst[i1:i2] for i1, i2 in zip(indexes[:-1], indexes[1:])]
 
@@ -44,6 +47,24 @@ class ParallelRunner():
         results = [r for r_seq in results for r in r_seq]
         best = results[np.argmin([r[0] for r in results])]
         return best, results
+
+    def _check_importable(self, func):
+        """Raise if the worker processes cannot look up ``func`` by name.
+
+        With the 'spawn' and 'forkserver' start methods (the default on Windows and macOS, and on
+        Linux from Python 3.14), workers import the function from its module. A function defined in
+        an interactive ``__main__`` (REPL, notebook or ``python -c``) cannot be imported, and
+        multiprocessing.Pool would then wait forever for results that never arrive.
+        """
+        if self._start_method == 'fork':
+            return
+        main = sys.modules.get('__main__')
+        if getattr(func, '__module__', None) == '__main__' and getattr(main, '__file__', None) is None:
+            raise ValueError(
+                f"seq_runner {getattr(func, '__qualname__', func)!r} is defined in an interactive session "
+                f"(REPL, notebook or 'python -c'), which worker processes started with the "
+                f"'{self._start_method}' method cannot import. Define it in a .py module and import it "
+                f"from there.")
 
 
 # ===============================================================================
