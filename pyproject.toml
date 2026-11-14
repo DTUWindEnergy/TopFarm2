@@ -49,12 +49,11 @@ docs = [
 pymoo = "*"
 
 [tool.pixi.feature.external_drivers.pypi-dependencies]
-# rev bumped from 65c7e272b8d75b39c9360c15a95deb3d70753958: that commit pins modopt's own
-# array_manager dependency to a "modopt" branch/tag which no longer exists upstream (the
-# array_manager repo now only has "main", no tags), breaking the solve. This rev is
-# upstream's own minimal fix for exactly that (single-line change: array_manager@modopt ->
-# array_manager@main), with no other changes bundled in.
-modopt = { git = "https://github.com/lsdolab/modopt.git", rev = "501eb352e5cd422db7657e65a95fd9b28f01952c", extras = ["open_source_optimizers"] }
+# LSDO Lab's modopt is not on PyPI (the PyPI package "modopt" is an unrelated project), so it comes
+# from its GitHub release. Without the open_source_optimizers extra: external_drivers.ipynb uses
+# modopt's SLSQP, which wraps SciPy, and the extra's pyslsqp has no wheels for Python >= 3.13 and
+# needs a Fortran compiler.
+modopt = { git = "https://github.com/lsdolab/modopt.git", tag = "v0.4.0" }
 
 [build-system]
 requires = ["hatchling>=1.21", "hatch-vcs"]
