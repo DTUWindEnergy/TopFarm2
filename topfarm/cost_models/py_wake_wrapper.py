@@ -15,7 +15,8 @@ from py_wake.utils.gradients import autograd
 class PyWakeAEPCostModelComponent(AEPCostModelComponent):
     """TOPFARM wrapper for PyWake AEP calculator"""
 
-    def __init__(self, windFarmModel, n_wt, wd=None, ws=None, max_eval=None, grad_method=autograd, n_cpu=1, **kwargs):
+    def __init__(self, windFarmModel, n_wt, wd=None, ws=None, max_eval=None, grad_method=autograd, n_cpu=1,
+                 wd_chunks=None, **kwargs):
         """Initialize wrapper for PyWake AEP calculator
 
         Parameters
@@ -32,9 +33,24 @@ class PyWakeAEPCostModelComponent(AEPCostModelComponent):
             Maximum number of function evaluations
         grad_method : function handle
             Selected method to calculate gradients, default is autograd
+        n_cpu : int or None, optional
+            Number of CPUs used by PyWake, default is 1
+        wd_chunks : int, optional
+            Split the wind directions into this many chunks, passed on to PyWake. All
+            wind directions are still evaluated, a chunk at a time. With n_cpu=1 the
+            chunks are evaluated one after the other, which lowers the peak memory of
+            the AEP and gradient evaluations at the cost of runtime; with n_cpu>1 they
+            are evaluated in parallel.
+            With wind farm models that evaluate each flow case in a single pass, such as
+            PropagateDownwind, the AEP is unchanged. With iterative models, such as
+            All2AllIterative, each chunk converges on its own, so the results can differ
+            within the solver tolerance. Gradients can differ in the last digits because
+            the chunks are summed in a different order.
         """
         self.windFarmModel = windFarmModel
         self.n_cpu = n_cpu
+        # only passed when set, so that the calls are unchanged by default
+        chunks = {} if wd_chunks is None else {'wd_chunks': wd_chunks}
 
         def aep(**kwargs):
             try:
@@ -43,7 +59,7 @@ class PyWakeAEPCostModelComponent(AEPCostModelComponent):
                                               h=kwargs.get(topfarm.z_key, None),
                                               type=kwargs.get(topfarm.type_key, 0),
                                               wd=wd, ws=ws,
-                                              n_cpu=n_cpu)
+                                              n_cpu=n_cpu, **chunks)
             except ValueError as e:
                 if 'are at the same position' in str(e):
                     return 0
@@ -58,7 +74,7 @@ class PyWakeAEPCostModelComponent(AEPCostModelComponent):
             else:
                 def dAEPdxy(**kwargs):
                     return self.windFarmModel.aep_gradients(
-                        gradient_method=grad_method, wrt_arg=['x', 'y'], n_cpu=n_cpu, **kwargs)
+                        gradient_method=grad_method, wrt_arg=['x', 'y'], n_cpu=n_cpu, **chunks, **kwargs)
 
             def daep(**kwargs):
                 return dAEPdxy(x=kwargs[topfarm.x_key],
@@ -104,10 +120,25 @@ class PyWakeAEPCostModelComponentAdditionalTurbines(PyWakeAEPCostModelComponent)
     can be limited by your wind farm models ability to predict long distance wakes.'''
 
     def __init__(self, windFarmModel, n_wt, add_wt_x, add_wt_y, add_wt_type=0, add_wt_h=None,
-                 wd=None, ws=None, max_eval=None, grad_method=autograd, n_cpu=1, **kwargs):
+                 wd=None, ws=None, max_eval=None, grad_method=autograd, n_cpu=1, wd_chunks=None, **kwargs):
+        """Initialize wrapper for PyWake AEP calculator with additional (fixed) turbines
+
+        Parameters
+        ----------
+        add_wt_x, add_wt_y : array_like
+            Positions of the additional turbines, which are not design variables
+        add_wt_type : int or array_like, optional
+            Type of the additional turbines
+        add_wt_h : array_like, optional
+            Hub heights of the additional turbines
+
+        For the other parameters, including wd_chunks, see PyWakeAEPCostModelComponent.
+        """
         self.x2, self.y2 = add_wt_x, add_wt_y
         self.windFarmModel = windFarmModel
         self.n_cpu = n_cpu
+        # only passed when set, so that the calls are unchanged by default
+        chunks = {} if wd_chunks is None else {'wd_chunks': wd_chunks}
 
         def aep(**kwargs):
             x = np.concatenate([kwargs[topfarm.x_key], self.x2])
@@ -127,7 +158,7 @@ class PyWakeAEPCostModelComponentAdditionalTurbines(PyWakeAEPCostModelComponent)
                                           h=h,
                                           type=type,
                                           wd=wd, ws=ws,
-                                          n_cpu=n_cpu).aep().sum(['wd', 'ws']).values[:n_wt].sum()
+                                          n_cpu=n_cpu, **chunks).aep().sum(['wd', 'ws']).values[:n_wt].sum()
             except ValueError as e:
                 if 'are at the same position' in str(e):
                     return 0
@@ -142,7 +173,7 @@ class PyWakeAEPCostModelComponentAdditionalTurbines(PyWakeAEPCostModelComponent)
             else:
                 def dAEPdxy(**kwargs):
                     return self.windFarmModel.aep_gradients(
-                        gradient_method=grad_method, wrt_arg=['x', 'y'], n_cpu=n_cpu, **kwargs)
+                        gradient_method=grad_method, wrt_arg=['x', 'y'], n_cpu=n_cpu, **chunks, **kwargs)
 
             def daep(**kwargs):
                 x = np.concatenate([kwargs[topfarm.x_key], self.x2])

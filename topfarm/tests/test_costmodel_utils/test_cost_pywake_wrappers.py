@@ -50,6 +50,54 @@ def test_PyWakeAEPCostModelComponentAdditionalTurbines():
     npt.assert_almost_equal(cost, -3681.3938217871764, decimal=1)
 
 
+def _chunk_test_component(additional_turbines, windFarmModel=None, **chunks):
+    """Small AEP component (4 turbines, 12 wind directions, 3 wind speeds) for the wd_chunks tests"""
+    kwargs = dict(windFarmModel=windFarmModel or BastankhahGaussian(LillgrundSite(), SWT2p3_93_65()), n_wt=4,
+                  wd=np.arange(0, 360, 30), ws=[6, 9, 12], **chunks)
+    if additional_turbines:
+        return PyWakeAEPCostModelComponentAdditionalTurbines(
+            add_wt_x=[363089.20620581, 362841.19815026], add_wt_y=[6154000, 6153854.5244973], **kwargs)
+    return PyWakeAEPCostModelComponent(**kwargs)
+
+
+_chunk_test_inputs = {'x': np.asarray(wt_x[:4]), 'y': np.asarray(wt_y[:4])}
+
+
+@pytest.mark.parametrize('additional_turbines', [False, True])
+@pytest.mark.parametrize('wd_chunks', [None, 5])
+def test_wd_chunks_reach_pywake(additional_turbines, wd_chunks, monkeypatch):
+    # The AEP goes through calc_wt_interaction and the gradient through aep_gradients. Record
+    # the wd_chunks of the first call to each, which is the one made by the component.
+    wfm = BastankhahGaussian(LillgrundSite(), SWT2p3_93_65())
+    received = {}
+    for name in ['calc_wt_interaction', 'aep_gradients']:
+        def record(*args, _name=name, _method=getattr(wfm, name), **kwargs):
+            received.setdefault(_name, kwargs.get('wd_chunks'))
+            return _method(*args, **kwargs)
+        monkeypatch.setattr(wfm, name, record)
+
+    comp = _chunk_test_component(additional_turbines, wfm, wd_chunks=wd_chunks)
+    comp.cost_function(**_chunk_test_inputs)
+    comp.cost_gradient_function(**_chunk_test_inputs)
+    assert received == {'calc_wt_interaction': wd_chunks, 'aep_gradients': wd_chunks}
+
+
+@pytest.mark.parametrize('additional_turbines', [False, True])
+@pytest.mark.parametrize('wd_chunks', [5, 12])
+def test_chunked_aep_and_gradients_match_unchunked(additional_turbines, wd_chunks):
+    # 12 wind directions in 5 chunks are uneven, in 12 chunks one direction each, where
+    # PyWake must keep the probability weights of the full wind rose. BastankhahGaussian
+    # is a PropagateDownwind model, which evaluates each flow case in a single pass, so
+    # the AEP must be identical; iterative models would only agree within their tolerance.
+    baseline = _chunk_test_component(additional_turbines)
+    chunked = _chunk_test_component(additional_turbines, wd_chunks=wd_chunks)
+    np.testing.assert_equal(chunked.cost_function(**_chunk_test_inputs), baseline.cost_function(**_chunk_test_inputs))
+    np.testing.assert_allclose(
+        chunked.cost_gradient_function(**_chunk_test_inputs), baseline.cost_gradient_function(**_chunk_test_inputs),
+        rtol=1e-12, atol=1e-12,
+    )
+
+
 design_vars = {
     "x": np.array([0, 1]),
     "y": np.array([0, 1]),
