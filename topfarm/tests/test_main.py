@@ -15,8 +15,6 @@ def get_main_modules():
     for _, modname, _ in pkgutil.walk_packages(package.__path__, package.__name__ + '.'):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            if 'Colonel' in modname:
-                continue
             if "deprecated" in modname:
                 continue
             if "test" in modname:

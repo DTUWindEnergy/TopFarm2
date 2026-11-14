@@ -74,20 +74,18 @@ local_scheme = "no-local-version"
 packages = ["topfarm"]
 
 [tool.pytest.ini_options]
-norecursedirs = ["topfarm/tests/deprecated_tests", "topfarm/tests/test_fuga"]
+norecursedirs = ["topfarm/tests/deprecated_tests"]
 testpaths = "topfarm/tests"
 addopts = "--cov-report=term-missing:skip-covered --cov-report=html --cov=topfarm --dist=worksteal"
 
 [tool.coverage.run]
 omit = [
-    "*/Colonel/*",
     "topfarm/tests/*",
     "topfarm/workshop.py",
     "topfarm/deprecated_mongo_recorder.py",
     "topfarm/deprecated_topfarm_problems.py",
     "topfarm/constraint_components/deprecated_boundary_component.py",
     "topfarm/_version.py",
-    "topfarm/cost_models/fuga/*",
 ]
 
 [tool.coverage.report]

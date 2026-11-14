@@ -90,7 +90,6 @@ test_topfarm_windows:
   needs:
     - test_topfarm_precommit
   variables:
-    GIT_SUBMODULE_STRATEGY: normal
     GIT_CLEAN_FLAGS: -ffdx -e .pixi/
   stage: # build, test, deploy defined by default [2]
     test
@@ -111,7 +110,6 @@ test_topfarm_windows_all_py_versions:
     - Install-PixiEnv py313
     - pixi run --frozen -e py313 test313
   variables:
-    GIT_SUBMODULE_STRATEGY: normal
     GIT_CLEAN_FLAGS: -ffdx -e .pixi/
   stage: # build, test, deploy defined by default [2]
     test
