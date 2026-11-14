@@ -36,14 +36,15 @@ def get_notebooks():  # fmt:skip
 
 
 excluded = [
-    "layout_and_loads.ipynb",  # gives error from tensorflow on synnefo machine
-    "wake_steering_and_loads.ipynb",  # ok but many warnings from tensorflow
     "wind_farm_cluster.ipynb",  # too long runtime
 ]
 
 # notebooks that need optional packages; they are skipped where those aren't installed
 optional_requirements = {
     "external_drivers.ipynb": ["pymoo", "modopt", "pyoptsparse"],  # in the pixi default and py314 environments
+    # PyWake's DTU 10MW load surrogate
+    "layout_and_loads.ipynb": ["surrogates_interface", "tensorflow"],
+    "wake_steering_and_loads.ipynb": ["surrogates_interface", "tensorflow"],
 }
 
 

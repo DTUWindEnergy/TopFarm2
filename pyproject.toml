@@ -133,6 +133,7 @@ topfarm = { path = ".", editable = true }
 
 [tool.pixi.feature.tensorflow.pypi-dependencies]
 topfarm = { path = ".", editable = true, extras = ["tensorflow"] }
+surrogates-interface = ">=4.3.4,<5"  # loads PyWake's load surrogates (layout_and_loads, wake_steering_and_loads notebooks); not on conda-forge
 
 # Every environment with the tensorflow feature also takes exactly one of the two features below,
 # which pin TensorFlow together with the h5py range it requires. pixi picks the conda h5py before
