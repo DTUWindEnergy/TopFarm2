@@ -1,3 +1,4 @@
+import importlib.util
 from unittest.mock import patch
 import matplotlib.pyplot as plt  # fmt:skip
 import os
@@ -38,15 +39,26 @@ excluded = [
     "layout_and_loads.ipynb",  # gives error from tensorflow on synnefo machine
     "wake_steering_and_loads.ipynb",  # ok but many warnings from tensorflow
     "wind_farm_cluster.ipynb",  # too long runtime
-    "external_drivers.ipynb",  # requires OpenMDAO >=3.44
 ]
+
+# notebooks that need optional packages; they are skipped where those aren't installed
+optional_requirements = {
+    "external_drivers.ipynb": ["pymoo", "modopt", "pyoptsparse"],  # in the pixi default and py314 environments
+}
+
+
+def notebook_marks(nb):  # fmt:skip
+    marks = [pytest.mark.xdist_group(name=f"{uuid.uuid4()}_group")]
+    required = optional_requirements.get(os.path.basename(nb.filename), [])
+    missing = [m for m in required if importlib.util.find_spec(m) is None]
+    if missing:
+        marks.append(pytest.mark.skip(reason=f"needs {', '.join(missing)}"))
+    return marks
+
 
 notebooks = get_notebooks()
 notebooks = [nb for nb in notebooks if os.path.basename(nb.filename) not in excluded]
-grouped_notebooks = [
-    pytest.param(nb, marks=pytest.mark.xdist_group(name=f"{uuid.uuid4()}_group"))
-    for nb in notebooks
-]
+grouped_notebooks = [pytest.param(nb, marks=notebook_marks(nb)) for nb in notebooks]
 
 
 @pytest.mark.parametrize(
