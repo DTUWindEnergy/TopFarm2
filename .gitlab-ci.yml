@@ -85,8 +85,10 @@ test_topfarm_windows_all_py_versions:
     - pixi self-update  # the image's pixi lags ghcr.io/prefix-dev/pixi:latest used by the Linux jobs
     - pixi --version
   script:
-    - pixi run -e default-windows pip install .
-    - pixi run -e default-windows test-all
+    - pixi run -e py311 pip install .
+    - pixi run -e py311 test311
+    - pixi run -e py312 pip install .
+    - pixi run -e py312 test312
   variables:
     GIT_SUBMODULE_STRATEGY: normal
     GIT_CLEAN_FLAGS: -ffdx
