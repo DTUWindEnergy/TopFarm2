@@ -6,7 +6,8 @@ from topfarm.cost_models.dummy import DummyCost
 from topfarm.drivers.random_search_driver import RandomizeTurbinePosition_Circle, RandomizeTurbinePosition_Square, \
     RandomizeTurbineTypeAndPosition, RandomizeTurbinePosition_Normal, \
     RandomizeAllUniform, RandomizeAllRelativeMaxStep, RandomizeNUniform
-from topfarm.easy_drivers import EasyScipyOptimizeDriver, EasyRandomSearchDriver, EasyPyOptSparseSNOPT, EasyPyOptSparseIPOPT
+from topfarm.easy_drivers import EasyScipyOptimizeDriver, EasyRandomSearchDriver, EasyPyOptSparseSNOPT, EasyPyOptSparseIPOPT, \
+    pyoptsparse_optimizer_available
 from topfarm.plotting import NoPlot
 from topfarm.tests import npt
 from topfarm.constraint_components.spacing import SpacingConstraint
@@ -67,6 +68,14 @@ def topfarm_generator():
     return _topfarm_obj
 
 
+def make_driver(driver_factory):
+    """Instantiate the driver, skipping the test if it needs a pyoptsparse optimizer that isn't installed."""
+    for driver_cls, optimizer in [(EasyPyOptSparseIPOPT, 'IPOPT'), (EasyPyOptSparseSNOPT, 'SNOPT')]:
+        if driver_factory is driver_cls and not pyoptsparse_optimizer_available(optimizer):
+            pytest.skip(f"pyoptsparse optimizer {optimizer} is not installed")
+    return driver_factory()
+
+
 @pytest.mark.parametrize(
     "driver_factory,tol",
     [
@@ -79,20 +88,10 @@ def topfarm_generator():
     ],
 )
 def test_optimizers(driver_factory, tol, topfarm_generator_scalable):
-    try:
-        driver = driver_factory()
-    except ImportError as exc:
-        pytest.xfail(str(exc))
-
-    if driver is None or driver.__class__.__name__ == "PyOptSparseMissingDriver":
-        pytest.xfail("Driver missing")
-
+    driver = make_driver(driver_factory)
     tf = topfarm_generator_scalable(driver)
     tf.evaluate()
-    try:
-        cost, _, recorder = tf.optimize({'x': [6., 6., 1.], 'y': [-.01, -8., 1.]})
-    except ImportError as exc:
-        pytest.xfail(str(exc))
+    cost, _, recorder = tf.optimize({'x': [6., 6., 1.], 'y': [-.01, -8., 1.]})
 
     tb_pos = tf.turbine_positions[:, :2]
 
@@ -130,19 +129,9 @@ def test_optimizers(driver_factory, tol, topfarm_generator_scalable):
     ],
 )
 def test_optimizers_scaling(driver_factory, tol, N, cost_scale, cost_offset, topfarm_generator_scalable):
-    try:
-        driver = driver_factory()
-    except ImportError as exc:
-        pytest.xfail(str(exc))
-
-    if driver.__class__.__name__ == "PyOptSparseMissingDriver":
-        pytest.xfail(f"Driver missing; For class {driver.__class__.__name__}")
-
+    driver = make_driver(driver_factory)
     tf = topfarm_generator_scalable(driver, cost_scale=cost_scale, cost_offset=cost_offset)
-    try:
-        _, _, recorder = tf.optimize()
-    except ImportError as exc:
-        pytest.xfail(str(exc))
+    _, _, recorder = tf.optimize()
     assert recorder.num_cases <= N
 
     tb_pos = tf.turbine_positions[:, :2]

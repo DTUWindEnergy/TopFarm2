@@ -1,9 +1,9 @@
 from openmdao.drivers.scipy_optimizer import ScipyOptimizeDriver
+from openmdao.drivers.pyoptsparse_driver import pyOptSparseDriver  # importable without pyoptsparse
 # from openmdao.drivers.genetic_algorithm_driver import SimpleGADriver  # version 2.5.0 has bug see Issue #874
 from topfarm.drivers.genetic_algorithm_driver import SimpleGADriver
 from topfarm.drivers.random_search_driver import RandomSearchDriver
 from topfarm.drivers.stochastic_gradient_descent_driver import SGDDriver
-import sys
 import numpy as np
 import openmdao
 import scipy
@@ -181,70 +181,68 @@ class PyOptSparseMissingDriver(object):
     options = {}
 
 
-try:
-    from openmdao.drivers.pyoptsparse_driver import pyOptSparseDriver
-    #     Not working:
-    #     capi_return is NULL
-    #     Call-back cb_slfunc_in_slsqp__user__routines failed.
-    #     class EasyPyOptSparseSLSQP(pyOptSparseDriver):
-    #         def __init__(self, maxit=200, acc=1e-6):
-    #             pyOptSparseDriver.__init__(self)
-    #             self.options.update({'optimizer': 'SLSQP'})
-    #             self.opt_settings.update({'MAXIT': maxit, 'ACC': acc})
-
-    class EasyPyOptSparseIPOPT(pyOptSparseDriver):
-        def __init__(self, max_iter=200):
-            pyOptSparseDriver.__init__(self)
-            self.options.update({'optimizer': 'IPOPT'})
-            self.opt_settings.update(
-                {"max_iter": max_iter, "expect_infeasible_problem": "yes"}
-            )
-
-    from pyoptsparse.pyIPOPT.pyIPOPT import pyipoptcore
-    if pyipoptcore is None:
-        setattr(sys.modules[__name__], 'EasyPyOptSparseIPOPT', PyOptSparseMissingDriver)
-except (ModuleNotFoundError, Exception) as e:
-    for n in ["EasyPyOptSparseSNOPT"]:
-        setattr(sys.modules[__name__], n, PyOptSparseMissingDriver)
+def pyoptsparse_optimizer_available(name):
+    """Return True if pyoptsparse is installed and can load the optimizer `name` (e.g. 'IPOPT', 'SNOPT')."""
+    try:
+        import pyoptsparse
+        getattr(pyoptsparse, name)()
+    except ImportError:  # pyoptsparse, or the optimizer's compiled library, is missing
+        return False
+    return True
 
 
-try:
-    # Test if the SNOPT optimizer is available in the installation. This gives an exception even if pyOptSparseDriver is successfully instantiated with 'SNOPT'
-    _tmp = __import__('pyoptsparse', globals(), locals(), ['SNOPT'], 0)
-    getattr(_tmp, 'SNOPT')()
+#     Not working:
+#     capi_return is NULL
+#     Call-back cb_slfunc_in_slsqp__user__routines failed.
+#     class EasyPyOptSparseSLSQP(pyOptSparseDriver):
+#         def __init__(self, maxit=200, acc=1e-6):
+#             pyOptSparseDriver.__init__(self)
+#             self.options.update({'optimizer': 'SLSQP'})
+#             self.opt_settings.update({'MAXIT': maxit, 'ACC': acc})
 
-    class EasyPyOptSparseSNOPT(pyOptSparseDriver, EasyDriverBase):
-        def __init__(self, major_iteration_limit=200, major_feasibility_tolerance=1e-6, major_optimality_tolerance=1e-6,
-                     difference_interval=1e-6, function_precision=1e-8,
-                     Print_file='SNOPT_print.out', Summary_file='SNOPT_summary.out', print_results=False):
-            """For information about the arguments see
-            https://web.stanford.edu/group/SOL/software/snoptHelp/whgdata/whlstt9.htm#9
-            """
 
-            pyOptSparseDriver.__init__(self)
-            self.options.update({'optimizer': 'SNOPT', 'print_results': print_results})
-            self.opt_settings.update({
-                'Major feasibility tolerance': major_feasibility_tolerance,
-                'Major optimality tolerance': major_optimality_tolerance,
-                'Difference interval': difference_interval,
-                'Hessian full memory': None,
-                'Function precision': function_precision,
-                'Major iterations limit': self.max_iter or major_iteration_limit,
-                'Print file': Print_file,
-                'Summary file': Summary_file,
-                'Major step limit': 2.0})
+class EasyPyOptSparseIPOPT(pyOptSparseDriver):
+    def __init__(self, max_iter=200):
+        pyOptSparseDriver.__init__(self)
+        self.options.update({'optimizer': 'IPOPT'})
+        self.opt_settings.update(
+            {"max_iter": max_iter, "expect_infeasible_problem": "yes"}
+        )
 
-        def get_desvar_kwargs(self, model, desvar_name, desvar_values):
-            kwargs = EasyDriverBase.get_desvar_kwargs(self, model, desvar_name, desvar_values)
-            if len(desvar_values) == 4:
-                ref0 = np.min(desvar_values[1])
-                ref1 = np.max(desvar_values[2])
-                lower, upper = desvar_values[1], desvar_values[2]
-                kwargs = {'ref0': ref0, 'ref': ref1, 'lower': lower, 'upper': upper}
-            return kwargs
-except (ModuleNotFoundError, Exception) as e:
-    for n in ["EasyPyOptSparseSNOPT"]:
-        setattr(sys.modules[__name__], n, PyOptSparseMissingDriver)
+
+class EasyPyOptSparseSNOPT(pyOptSparseDriver, EasyDriverBase):
+    def __init__(self, major_iteration_limit=200, major_feasibility_tolerance=1e-6, major_optimality_tolerance=1e-6,
+                 difference_interval=1e-6, function_precision=1e-8,
+                 Print_file='SNOPT_print.out', Summary_file='SNOPT_summary.out', print_results=False):
+        """For information about the arguments see
+        https://web.stanford.edu/group/SOL/software/snoptHelp/whgdata/whlstt9.htm#9
+        """
+
+        pyOptSparseDriver.__init__(self)
+        self.options.update({'optimizer': 'SNOPT', 'print_results': print_results})
+        self.opt_settings.update({
+            'Major feasibility tolerance': major_feasibility_tolerance,
+            'Major optimality tolerance': major_optimality_tolerance,
+            'Difference interval': difference_interval,
+            'Hessian full memory': None,
+            'Function precision': function_precision,
+            'Major iterations limit': self.max_iter or major_iteration_limit,
+            'Print file': Print_file,
+            'Summary file': Summary_file,
+            'Major step limit': 2.0})
+
+    def get_desvar_kwargs(self, model, desvar_name, desvar_values):
+        kwargs = EasyDriverBase.get_desvar_kwargs(self, model, desvar_name, desvar_values)
+        if len(desvar_values) == 4:
+            ref0 = np.min(desvar_values[1])
+            ref1 = np.max(desvar_values[2])
+            lower, upper = desvar_values[1], desvar_values[2]
+            kwargs = {'ref0': ref0, 'ref': ref1, 'lower': lower, 'upper': upper}
+        return kwargs
+
+
+if not pyoptsparse_optimizer_available('SNOPT'):  # SNOPT is commercial and not in the conda pyoptsparse build
+    EasyPyOptSparseSNOPT = PyOptSparseMissingDriver
 
 
 class EasySimpleGADriver(SimpleGADriver, EasyDriverBase):
