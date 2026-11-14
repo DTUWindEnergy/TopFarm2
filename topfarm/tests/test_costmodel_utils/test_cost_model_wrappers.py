@@ -1,5 +1,7 @@
+import types
 import pytest
 import numpy as np
+from topfarm.cost_models import cost_model_wrappers
 from topfarm.cost_models.cost_model_wrappers import CostModelComponent, \
     AEPCostModelComponent, AEPMaxLoadCostModelComponent
 from topfarm.constraint_components.spacing import SpacingConstraint
@@ -65,14 +67,30 @@ def test_aep_cost_model_component():
     np.testing.assert_array_almost_equal(tf.turbine_positions[:, :2], optimal_with_constraints, 5)
 
 
-@pytest.mark.skip(reason="This test is not deterministic")
-def test_maxiter_CostModelComponent():
-    tf = get_tf(AEPCostModelComponent(['x', 'y'], 4, aep_cost, aep_gradients, max_eval=10))
-    cost, state, recorder = tf.optimize()
-    assert (
-        10 <= tf.cost_comp.counter <= 100
-    ), tf.cost_comp.counter  # this is not deterministic, cannot set it to 12
-    npt.assert_array_equal(recorder['AEP'][tf.cost_comp.n_func_eval], recorder['AEP'][tf.cost_comp.n_func_eval:])
+def test_maxiter_CostModelComponent(monkeypatch):
+    # The max_eval budget counts each gradient evaluation as (mean gradient time / mean function time)
+    # function evaluations, measured with time.time(). A fake clock where a function evaluation takes 1
+    # time unit and a gradient evaluation 2 makes the count deterministic.
+    clock = [0.0]
+    monkeypatch.setattr(cost_model_wrappers, 'time', types.SimpleNamespace(time=lambda: clock[0]))
+
+    def timed(func, duration):
+        def wrapper(x, y):
+            clock[0] += duration
+            return func(x, y)
+        return wrapper
+
+    max_eval = 10
+    tf = get_tf(AEPCostModelComponent(['x', 'y'], 4, timed(aep_cost, 1), timed(aep_gradients, 2),
+                                      max_eval=max_eval))
+    _, _, recorder = tf.optimize()
+    cost_comp = tf.cost_comp
+    assert cost_comp.counter == cost_comp.n_func_eval + 2 * cost_comp.n_grad_eval
+    # evaluation stops once the budget is spent; a gradient evaluation (2 units) may overshoot it by 1
+    assert max_eval <= cost_comp.counter <= max_eval + 1
+    # the optimizer kept going, but the cost stayed at its value from the last real evaluation
+    assert recorder.num_cases > cost_comp.n_func_eval
+    npt.assert_array_equal(recorder['AEP'][cost_comp.n_func_eval:], recorder['AEP'][cost_comp.n_func_eval - 1])
 
 
 def test_cost_model_component_diff_shape_input():
