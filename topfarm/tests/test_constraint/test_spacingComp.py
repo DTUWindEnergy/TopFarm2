@@ -1,7 +1,7 @@
 from topfarm.cost_models.dummy import DummyCost, DummyCostPlotComp
 from topfarm.constants import CONSTRAINT_PENALTY
 from topfarm.plotting import NoPlot
-from openmdao.drivers.genetic_algorithm_driver import SimpleGADriver
+from topfarm.easy_drivers import EasySimpleGADriver
 from topfarm.tests.test_files import xy3tb
 from topfarm.constraint_components.spacing import SpacingConstraint, SpacingComp
 from topfarm.tests import npt
@@ -106,7 +106,7 @@ def test_spacing(aggfunc):
 
 
 def test_spacing_as_penalty():
-    driver = SimpleGADriver()
+    driver = EasySimpleGADriver()
     tf = xy3tb.get_tf(constraints=[SpacingConstraint(2)],
                       driver=driver)
 

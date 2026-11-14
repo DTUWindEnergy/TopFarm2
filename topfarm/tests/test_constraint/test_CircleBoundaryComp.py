@@ -1,7 +1,7 @@
 import os
 import numpy as np
 
-from openmdao.drivers.genetic_algorithm_driver import SimpleGADriver
+from topfarm.easy_drivers import EasySimpleGADriver
 import pytest
 
 from topfarm._topfarm import TopFarmProblem
@@ -21,7 +21,7 @@ def test_TopFarmProblem_with_cirleboundary_penalty():
     optimal = np.array([(0, 0)])
     desvar = dict(zip('xy', optimal.T))
     b = CircleBoundaryConstraint([1, 2], 3)
-    driver = SimpleGADriver()
+    driver = EasySimpleGADriver()
     tf = TopFarmProblem(
         desvar,
         DummyCost(optimal, 'xy'),
@@ -87,7 +87,7 @@ def test_TopFarmProblem_with_cirleboundary_gradients():
         DummyCost(optimal, 'xy'),
         constraints=[b],
         plot_comp=plot_comp,
-        driver=SimpleGADriver())
+        driver=EasySimpleGADriver())
     tf.check_gradients(True)
 
 

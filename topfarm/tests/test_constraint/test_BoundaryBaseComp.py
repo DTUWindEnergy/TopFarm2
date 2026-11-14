@@ -3,9 +3,8 @@ from topfarm.cost_models.dummy import DummyCost
 from topfarm.plotting import NoPlot
 from topfarm.tests import npt
 from topfarm.constraint_components.boundary import XYBoundaryConstraint
-from topfarm.easy_drivers import EasyScipyOptimizeDriver
+from topfarm.easy_drivers import EasyScipyOptimizeDriver, EasySimpleGADriver
 from topfarm import TopFarmProblem
-from openmdao.drivers.genetic_algorithm_driver import SimpleGADriver
 from topfarm.constants import CONSTRAINT_PENALTY
 
 
@@ -38,6 +37,7 @@ def test_setup_as_constraint_z():
         {'z': (initial[:, 2], 0, 2)},
         DummyCost(desired[:, :2], 'z'),
         driver=EasyScipyOptimizeDriver(disp=False),
+        n_wt=len(initial),
     )
 
     tf.optimize()
@@ -60,7 +60,7 @@ def test_setup_as_constraint_xyz():
 
 
 def test_setup_as_penalty_xy():
-    driver = SimpleGADriver()
+    driver = EasySimpleGADriver()
     tf = TopFarmProblem(
         dict(zip('xy', initial.T)),
         DummyCost(desired),
@@ -74,7 +74,7 @@ def test_setup_as_penalty_xy():
 
 
 def test_setup_as_penalty_none():
-    driver = SimpleGADriver()
+    driver = EasySimpleGADriver()
     design_vars = dict(zip("xy", initial.T))
     for k, v in design_vars.items():
         design_vars[k] = (v, 0, 10)

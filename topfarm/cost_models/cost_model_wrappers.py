@@ -252,9 +252,12 @@ class AEPCostModelComponent(CostModelComponent):
         max_eval : int
             Maximum number of function evaluations
         """
+        # Forward output_key as output_keys (the output_key keyword of CostModelComponent is deprecated),
+        # unless the caller already passed output_keys explicitly
+        kwargs.setdefault('output_keys', [output_key])
         CostModelComponent.__init__(self, input_keys, n_wt, cost_function,
                                     cost_gradient_function=cost_gradient_function,
-                                    output_key=output_key, output_unit=output_unit,
+                                    output_unit=output_unit,
                                     additional_input=additional_input,
                                     additional_output=additional_output,
                                     max_eval=max_eval, maximize=True, **kwargs)

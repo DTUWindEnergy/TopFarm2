@@ -36,6 +36,7 @@ def test_z_boundary():
         {"z": (optimal, 70, 90)},
         DummyCost(optimal, "z"),
         driver=EasyScipyOptimizeDriver(),
+        n_wt=len(optimal),
     )
     desvars = tf.driver._designvars
     np.testing.assert_array_equal(desvars["z"]["lower"], [70, 70])

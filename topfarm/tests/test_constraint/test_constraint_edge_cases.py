@@ -1,7 +1,7 @@
 """Edge case tests for spacing and boundary constraints."""
 import numpy as np
 import pytest
-from openmdao.drivers.genetic_algorithm_driver import SimpleGADriver
+from topfarm.easy_drivers import EasySimpleGADriver
 
 from topfarm._topfarm import TopFarmProblem
 from topfarm.cost_models.dummy import DummyCost
@@ -29,7 +29,7 @@ def test_spacing_identical_positions_penalized():
         design_vars={'x': (optimal[:, 0], -10.0, 10.0), 'y': (optimal[:, 1], -10.0, 10.0)},
         cost_comp=DummyCost(optimal, ['x', 'y']),
         constraints=[sc],
-        driver=SimpleGADriver(),
+        driver=EasySimpleGADriver(),
     )
     cost = tf.evaluate({'x': [1.0, 1.0], 'y': [1.0, 1.0]})[0]
     assert cost >= 1e10
@@ -43,7 +43,7 @@ def test_spacing_min_spacing_exactly_met_no_penalty():
         design_vars={'x': (optimal[:, 0], -10.0, 10.0), 'y': (optimal[:, 1], -10.0, 10.0)},
         cost_comp=DummyCost(optimal, ['x', 'y']),
         constraints=[sc],
-        driver=SimpleGADriver(),
+        driver=EasySimpleGADriver(),
     )
     cost = tf.evaluate({'x': [0.0, 2.0], 'y': [0.0, 0.0]})[0]
     assert cost < 1e10
