@@ -65,7 +65,7 @@ test_topfarm_windows:
     - pixi --version
   script:
     - pixi run -e default-windows pip install .[tensorflow]
-    - pixi run -e default-windows test-latest
+    - pixi run -e default-windows test314
   needs:
     - test_topfarm_precommit
   variables:
@@ -89,6 +89,8 @@ test_topfarm_windows_all_py_versions:
     - pixi run -e py311 test311
     - pixi run -e py312 pip install .
     - pixi run -e py312 test312
+    - pixi run -e py313 pip install .
+    - pixi run -e py313 test313
   variables:
     GIT_SUBMODULE_STRATEGY: normal
     GIT_CLEAN_FLAGS: -ffdx
