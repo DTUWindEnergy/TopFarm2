@@ -1,5 +1,4 @@
 import numpy as np
-import pytest
 
 from topfarm.cost_models.co2_emissions.lca import (
     turbine_manufacturing_co2_innwind, turbine_manufacturing_co2_dtu, cable_manufacturing_co2,
@@ -33,7 +32,6 @@ def test_turbine_manufacturing_co2_innwind_positive_and_scales_with_n_wt():
 
 
 def test_turbine_manufacturing_co2_dtu_same_order_of_magnitude_as_innwind():
-    pytest.importorskip("costmodels")
     co2_innwind = turbine_manufacturing_co2_innwind(RATED_POWER_KW, ROTOR_DIAMETER_M, n_wt=1)
     co2_dtu = turbine_manufacturing_co2_dtu(RATED_POWER_KW, ROTOR_DIAMETER_M, n_wt=1,
                                             hub_height_m=119.0)
