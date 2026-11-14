@@ -58,18 +58,40 @@ test_topfarm_all_py_versions:
   allow_failure: true
 
 # ===== TEST TOPFARM ON WINDOWS =====
+# The Windows jobs keep .pixi between jobs on a runner (GIT_CLEAN_FLAGS: -e .pixi/), since installing an
+# environment takes about half an hour there. Install-PixiEnv reuses a kept environment only if the same
+# pixi installed it completely from the same pixi.lock in the same image, and otherwise reinstalls it;
+# it then imports the main packages, so a broken environment fails before the tests start.
+.windows_before_script: &windows_before_script
+  - pixi self-update  # the image's pixi lags ghcr.io/prefix-dev/pixi:latest used by the Linux jobs
+  - pixi --version
+  - |
+    function Install-PixiEnv([string]$envName) {
+      $stamp = ".pixi/$envName.ci-stamp"
+      $want = "$(pixi --version) $env:CI_JOB_IMAGE $((Get-FileHash pixi.lock).Hash)"
+      if (-not (Test-Path $stamp) -or (Get-Content $stamp -Raw).Trim() -ne $want) {
+        Write-Host "Reinstalling $envName from scratch"
+        pixi clean -e $envName
+      }
+      Remove-Item $stamp -ErrorAction SilentlyContinue  # an interrupted install leaves no stamp
+      pixi install --frozen -e $envName
+      if ($LASTEXITCODE -ne 0) { throw "pixi install -e $envName failed" }
+      pixi run --frozen -e $envName python -c "import topfarm, py_wake, netCDF4, h5py, tensorflow"
+      if ($LASTEXITCODE -ne 0) { throw "importing TopFarm and its main dependencies failed in $envName" }
+      Set-Content $stamp $want  # written only after a complete, working install
+    }
+
 test_topfarm_windows:
   image: registry.windenergy.dtu.dk/dockerimages/windows-pixi:ltsc2019
-  before_script:
-    - pixi self-update  # the image's pixi lags ghcr.io/prefix-dev/pixi:latest used by the Linux jobs
-    - pixi --version
+  before_script: *windows_before_script
   script:
-    - pixi run -e default-windows test314
+    - Install-PixiEnv default-windows
+    - pixi run --frozen -e default-windows test314
   needs:
     - test_topfarm_precommit
   variables:
     GIT_SUBMODULE_STRATEGY: normal
-    GIT_CLEAN_FLAGS: -ffdx
+    GIT_CLEAN_FLAGS: -ffdx -e .pixi/
   stage: # build, test, deploy defined by default [2]
     test
   coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
@@ -80,16 +102,17 @@ test_topfarm_windows:
 # ===== TEST TOPFARM ON WINDOWS ALL PYTHON VERSIONS =====
 test_topfarm_windows_all_py_versions:
   image: registry.windenergy.dtu.dk/dockerimages/windows-pixi:ltsc2019
-  before_script:
-    - pixi self-update  # the image's pixi lags ghcr.io/prefix-dev/pixi:latest used by the Linux jobs
-    - pixi --version
+  before_script: *windows_before_script
   script:
-    - pixi run -e py311 test311
-    - pixi run -e py312 test312
-    - pixi run -e py313 test313
+    - Install-PixiEnv py311
+    - pixi run --frozen -e py311 test311
+    - Install-PixiEnv py312
+    - pixi run --frozen -e py312 test312
+    - Install-PixiEnv py313
+    - pixi run --frozen -e py313 test313
   variables:
     GIT_SUBMODULE_STRATEGY: normal
-    GIT_CLEAN_FLAGS: -ffdx
+    GIT_CLEAN_FLAGS: -ffdx -e .pixi/
   stage: # build, test, deploy defined by default [2]
     test
   tags:
