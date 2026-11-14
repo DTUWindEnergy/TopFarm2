@@ -21,7 +21,7 @@ To set up Anaconda, you should:
 
 It is recommended to create a new environment to install TOPFARM if you have other Python programs. This ensures that the dependencies for the different packages do not conflict with one another. In the command prompt, create and active an environment with::
 
-   conda create --name topfarm "python>=3.11,<3.14"
+   conda create --name topfarm "python>=3.11,<3.15"
    conda activate topfarm
 
 Simple Installation
@@ -42,6 +42,11 @@ TOPFARM’s base code is open-sourced and freely available on `GitLab
 
     pip install topfarm[tensorflow]
 
+  On Python 3.14, TensorFlow is so far only available as the 2.22.0rc0 pre-release, which pip doesn't install unless asked to, so install it first::
+
+    pip install "tensorflow>=2.22.0rc0"
+    pip install topfarm[tensorflow]
+
 Developer Installation
 -------------------------------
 
@@ -56,6 +61,18 @@ Please install `pre-commit` hooks to ensure that your code is formatted correctl
    pip install pre-commit
    pre-commit install
 
+Developer environments with pixi
+-------------------------------------
+
+The repository also defines `pixi <https://pixi.sh>`_ environments in ``pyproject.toml``, which the GitLab CI uses and which pin every dependency in ``pixi.lock``. ``py311`` to ``py314`` test one Python version each; ``py314`` and ``default`` (Python 3.13) also contain the optional optimizers (pyoptsparse with IPOPT, pymoo, modopt) and TensorFlow. With pixi installed, from the repository root::
+
+   pixi shell -e py314                     # a shell in the Python 3.14 environment
+   pixi run test-latest                    # the tests on Python 3.14, as the merge request CI does
+   pixi run test-all                       # the tests on Python 3.11 to 3.13
+   pixi run -e default pre-commit run --all-files
+
+Each environment installs TOPFARM from the checkout in editable mode, so code changes take effect without reinstalling.
+
 Troubleshooting
 -------------------------------
 
@@ -65,3 +82,10 @@ Troubleshooting
       pre-commit run --all-files
 
    If autopep8 reformats a file, stage the changes and commit again.
+
+**"DLL load failed while importing _netCDF4: The specified procedure could not be found" (Windows)**
+   PyWake imports netCDF4, and this error appears when netCDF4 was installed with conda but h5py with pip, for example by ``conda install netcdf4`` followed by ``pip install topfarm[tensorflow]``. The h5py wheel from pip bundles its own ``hdf5.dll``; Windows keeps only one DLL of that name per process, so if h5py is imported first (directly, or through TensorFlow, keras or modopt), netCDF4 is bound to h5py's HDF5 library, which lacks functions netCDF4 needs. Install both from the same source, either both with conda::
+
+      conda install -c conda-forge netcdf4 h5py
+
+   choosing an h5py version that TensorFlow accepts (h5py < 3.15 for TensorFlow 2.21), so that pip keeps it, or both with pip in an environment where conda hasn't installed them.
