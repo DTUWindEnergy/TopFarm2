@@ -1,0 +1,29 @@
+{
+  "design_variables": {
+    "x": {
+      "initial": [-500.0, -500.0, -500.0, 0.0, 0.0, 0.0, 500.0, 500.0, 500.0]
+    },
+    "y": {
+      "initial": [-500.0, 0.0, 500.0, -500.0, 0.0, 500.0, -500.0, 0.0, 500.0]
+    }
+  },
+  "objective": "aep",
+  "model": {
+    "site": "iea37",
+    "wind_turbines": "iea37",
+    "wake_model": "iea37simplebastankhahgaussian",
+    "wd": [0.0, 22.5, 45.0, 67.5, 90.0, 112.5, 135.0, 157.5, 180.0, 202.5, 225.0, 247.5, 270.0, 292.5, 315.0, 337.5]
+  },
+  "constraints": {
+    "circle_boundary": {
+      "center": [0.0, 0.0],
+      "radius": 900.0
+    },
+    "spacing": {
+      "min_spacing": 260.0
+    }
+  },
+  "optimizer": {
+    "name": "SLSQP"
+  }
+}

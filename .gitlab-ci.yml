@@ -62,6 +62,8 @@ test_topfarm_all_py_versions:
 # environment takes about half an hour there. Install-PixiEnv reuses a kept environment only if the same
 # pixi installed it completely from the same pixi.lock in the same image, and otherwise reinstalls it;
 # it then imports the main packages, so a broken environment fails before the tests start.
+# topfarm/_version.py is kept too: hatch-vcs writes it only while building the editable install, which a
+# reused environment skips, and git clean -x would delete it.
 .windows_before_script: &windows_before_script
   - pixi self-update  # the image's pixi lags ghcr.io/prefix-dev/pixi:latest used by the Linux jobs
   - pixi --version
@@ -90,7 +92,7 @@ test_topfarm_windows:
   needs:
     - test_topfarm_precommit
   variables:
-    GIT_CLEAN_FLAGS: -ffdx -e .pixi/
+    GIT_CLEAN_FLAGS: -ffdx -e .pixi/ -e topfarm/_version.py
   stage: # build, test, deploy defined by default [2]
     test
   coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
@@ -110,7 +112,7 @@ test_topfarm_windows_all_py_versions:
     - Install-PixiEnv py313
     - pixi run --frozen -e py313 test313
   variables:
-    GIT_CLEAN_FLAGS: -ffdx -e .pixi/
+    GIT_CLEAN_FLAGS: -ffdx -e .pixi/ -e topfarm/_version.py
   stage: # build, test, deploy defined by default [2]
     test
   tags:

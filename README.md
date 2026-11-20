@@ -47,6 +47,10 @@ problem = TopFarmProblem(
 cost, state, recorder = problem.optimize()
 ```
 
+### High-Level Project API and GUI
+
+`topfarm.project` describes an optimization as one plain config and runs it from Python, the command line or a local browser GUI (`python -m topfarm.project.gui`, needs `pip install "topfarm[gui]"`). Start with the [User Guide](docs/project_api/user_guide.md).
+
 ### Installation
 
 ```bash

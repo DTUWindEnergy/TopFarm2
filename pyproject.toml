@@ -27,6 +27,9 @@ tensorflow = [
   "tensorflow>=2.13.1,<3",
 ]
 
+gui = [
+  "panel>=1.8,<2",
+]
 external_drivers = [
   "pymoo",
   "pyoptsparse",
@@ -124,6 +127,7 @@ sphinx-tags = ">=0.0.0,<1"
 gdal = ">=3.9,<4"  # Resolve GDAL via conda-forge (prebuilt osx-arm64), avoid pip build
 jsonschema-with-format-nongpl = ">=4.25.1,<5"  # Provides jsonschema 
 libsqlite = ">=3.40,<4"  # ensure a modern libsqlite3 is present in the env
+panel = ">=1.8,<2"  # Exercise the optional GUI stack in the default test environment.
 
 
 [tool.pixi.pypi-dependencies]

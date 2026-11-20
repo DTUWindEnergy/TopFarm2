@@ -8,6 +8,7 @@ API Reference
     :caption: Reference guide
     :maxdepth: 1
 
+    project_api/index
     api_reference/topfarmproblem
     api_reference/cost
     api_reference/constraints

@@ -1,0 +1,25 @@
+{
+  "design_variables": {
+    "x": {
+      "initial": [100.0, 500.0, 900.0]
+    },
+    "y": {
+      "initial": [0.0, 0.0, 0.0]
+    }
+  },
+  "objective": "quadratic",
+  "model": {
+    "optimal_state": [[300.0, 200.0], [700.0, 200.0], [1100.0, 200.0]]
+  },
+  "constraints": {
+    "spacing": {
+      "min_spacing": 50.0
+    },
+    "xy_boundary": {
+      "vertices": [[0.0, 0.0], [1000.0, 0.0], [1000.0, 1000.0], [0.0, 1000.0]]
+    }
+  },
+  "optimizer": {
+    "name": "SLSQP"
+  }
+}

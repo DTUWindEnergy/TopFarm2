@@ -1,0 +1,48 @@
+{
+  "design_variables": {
+    "x": {
+      "initial": [100.0, 500.0, 900.0]
+    },
+    "y": {
+      "initial": [0.0, 0.0, 0.0]
+    }
+  },
+  "objective": {
+    "method": "weighted_sum",
+    "normalize": true,
+    "terms": [
+      {
+        "name": "aep",
+        "weight": 0.7
+      },
+      {
+        "name": "npv",
+        "weight": 0.3
+      }
+    ]
+  },
+  "model": {
+    "site": "hornsrev1",
+    "wind_turbines": "v80",
+    "wake_model": "noj",
+    "energy_price": 60000.0,
+    "discount_rate": 0.05,
+    "lifetime": 25,
+    "capex": 15000000.0,
+    "opex_per_year": 400000.0
+  },
+  "constraints": {
+    "spacing": {
+      "min_spacing": 320.0
+    },
+    "xy_boundary": {
+      "vertices": [[0.0, 0.0], [1000.0, 0.0], [1000.0, 1000.0], [0.0, 1000.0]]
+    }
+  },
+  "optimizer": {
+    "name": "SLSQP"
+  },
+  "problem": {
+    "expected_cost": 0.0001
+  }
+}
