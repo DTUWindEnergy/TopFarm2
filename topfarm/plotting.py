@@ -78,17 +78,29 @@ class XYPlotComp(ExplicitComponent):
 
         self._use_notebook = in_notebook()
 
-        if ax is None:
-            self._fig, self._ax = plt.subplots()
-            if self._use_notebook:
-                plt.close(self._fig)
-        else:
-            self._ax = ax
-            self._fig = ax.figure
+        # Without user-supplied axes, compute() draws into a figure of its own, created on its first call
+        self._ax = ax
+        self._own_ax = None
+        self._fig = None if ax is None else ax.figure
+        self._drawing = False
 
     @property
     def ax(self):
-        return self._ax
+        """Axes to draw into: the axes given at initialization if any, otherwise the component's own
+        axes while compute() draws and the current axes (plt.gca()) when the plotting methods are called
+        directly, e.g. ``plt.figure(); plot_comp.plot_constraints()``"""
+        if self._ax is not None:
+            return self._ax
+        if self._drawing and self._own_ax is not None:
+            return self._own_ax
+        return plt.gca()
+
+    def _ensure_figure(self):
+        if self._ax is None and self._own_ax is None:
+            self._fig, self._own_ax = plt.subplots()
+            if self._use_notebook:
+                # shown with display()/update_display() instead of by the inline backend
+                plt.close(self._fig)
 
     def show(self):
         plt.show()
@@ -186,88 +198,94 @@ class XYPlotComp(ExplicitComponent):
             return pw['x0'], pw['y0'], cost0
 
     def compute(self, inputs, outputs):
-
         if self.by_pass is False:
+            self._ensure_figure()
+            self._drawing = True
+            try:
+                self._draw(inputs, outputs)
+            finally:
+                self._drawing = False
 
-            rec = self.problem.recorder
+    def _draw(self, inputs, outputs):
+        rec = self.problem.recorder
 
-            cost = inputs[self.cost_key][0]
-            if (self.plot_improvements_only and
-                'cost' in rec.driver_iteration_dict and
-                len(rec['cost']) and
-                    cost > rec['cost'].min()):
-                return
+        cost = inputs[self.cost_key][0]
+        if (self.plot_improvements_only and
+            'cost' in rec.driver_iteration_dict and
+            len(rec['cost']) and
+                cost > rec['cost'].min()):
+            return
 
-            # detect new optimization run
-            if self._use_notebook:
-                if not hasattr(self, "_last_num_cases"):
-                    self._last_num_cases = -1
+        # detect new optimization run
+        if self._use_notebook:
+            if not hasattr(self, "_last_num_cases"):
+                self._last_num_cases = -1
 
-                if rec.num_cases < self._last_num_cases:
-                    # new run detected → reset display
-                    if hasattr(self, "_display_id"):
-                        del self._display_id
+            if rec.num_cases < self._last_num_cases:
+                # new run detected → reset display
+                if hasattr(self, "_display_id"):
+                    del self._display_id
 
-                self._last_num_cases = rec.num_cases
+            self._last_num_cases = rec.num_cases
 
-            # find limits
+        # find limits
 
-            def get_lim(key):
-                if (key in self.problem.design_vars and
-                        isinstance(self.problem.design_vars[key], tuple) and
-                        len(self.problem.design_vars[key]) == 4):
-                    return np.min(self.problem.design_vars[key][1]), np.max(np.min(self.problem.design_vars[key][2]))
-                else:
-                    return min(inputs[key]), max(inputs[key])
-            min_x, max_x = get_lim(topfarm.x_key)
-            min_y, max_y = get_lim(topfarm.y_key)
-
-            self.init_plot(np.array([[min_x, min_y], [max_x, max_y]]))
-
-            self.plot_constraints()
-
-            initial = self.get_initial()
-
-            x = inputs[topfarm.x_key]
-            y = inputs[topfarm.y_key]
-            if initial is not None:
-                x0, y0, cost0 = initial
-                if self.plot_initial:
-                    self.plot_initial2current(x0, y0, x, y)
-                if self.memory > 0:
-                    self.plot_history(x, y)
+        def get_lim(key):
+            if (key in self.problem.design_vars and
+                    isinstance(self.problem.design_vars[key], tuple) and
+                    len(self.problem.design_vars[key]) == 4):
+                return np.min(self.problem.design_vars[key][1]), np.max(np.min(self.problem.design_vars[key][2]))
             else:
-                cost0 = cost
+                return min(inputs[key]), max(inputs[key])
+        min_x, max_x = get_lim(topfarm.x_key)
+        min_y, max_y = get_lim(topfarm.y_key)
 
-            self.plot_current_position(x, y)
-            self.set_title(cost0, cost)
-            self.ax.legend(loc=self.legendloc)
+        self.init_plot(np.array([[min_x, min_y], [max_x, max_y]]))
 
-            if self._use_notebook:
-                if not hasattr(self, "_display_id"):
-                    self._display_id = str(uuid.uuid4())
-                    display(self._fig, display_id=self._display_id)
-                else:
-                    from IPython.display import update_display
-                    update_display(self._fig, display_id=self._display_id)
-                if plt.fignum_exists(self._fig.number):
-                    plt.close(self._fig)
-                import time
-                time.sleep(self.delay)
+        self.plot_constraints()
+
+        initial = self.get_initial()
+
+        x = inputs[topfarm.x_key]
+        y = inputs[topfarm.y_key]
+        if initial is not None:
+            x0, y0, cost0 = initial
+            if self.plot_initial:
+                self.plot_initial2current(x0, y0, x, y)
+            if self.memory > 0:
+                self.plot_history(x, y)
+        else:
+            cost0 = cost
+
+        self.plot_current_position(x, y)
+        self.set_title(cost0, cost)
+        self.ax.legend(loc=self.legendloc)
+
+        if self._use_notebook:
+            if not hasattr(self, "_display_id"):
+                self._display_id = str(uuid.uuid4())
+                display(self._fig, display_id=self._display_id)
             else:
-                plt.draw()
-                plt.pause(self.delay)
+                from IPython.display import update_display
+                update_display(self._fig, display_id=self._display_id)
+            if plt.fignum_exists(self._fig.number):
+                plt.close(self._fig)
+            import time
+            time.sleep(self.delay)
+        else:
+            plt.draw()
+            plt.pause(self.delay)
 
-            self.counter += 1
-            outputs['plot_counter'] = np.sum(inputs[topfarm.x_key]) * 0.0 + self.counter
+        self.counter += 1
+        outputs['plot_counter'] = np.sum(inputs[topfarm.x_key]) * 0.0 + self.counter
 
-            if self.callback is not None:
-                self.callback(self.ax)
+        if self.callback is not None:
+            self.callback(self.ax)
 
-            if self.save_plot_per_iteration:
-                if not os.path.exists(self.folder_name):
-                    os.makedirs(self.folder_name)
-                plt.savefig(f'{self.folder_name}/{self.file_prefix}_%s.png' % self.counter)
+        if self.save_plot_per_iteration:
+            if not os.path.exists(self.folder_name):
+                os.makedirs(self.folder_name)
+            self.ax.figure.savefig(f'{self.folder_name}/{self.file_prefix}_%s.png' % self.counter)
 
 
 class PlotComp(XYPlotComp):
