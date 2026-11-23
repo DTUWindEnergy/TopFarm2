@@ -323,7 +323,7 @@ class SpacingTypeComp(SpacingComp):
             dx, dy = self._compute_partials(x, y)
             index = np.argmin(dist)
 
-            if dist[index] < self.get_min_eff_spacing(t)[np.triu_indices(self.n_wt, 1)][index]**2:
+            if dist[index] < 0:  # _compute gives the separation squared minus the required one squared
                 i, j = pair_i[index], pair_j[index]
                 x[i] += dx[index, 0] * step_size
                 x[j] += dx[index, 1] * step_size

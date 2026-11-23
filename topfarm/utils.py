@@ -380,6 +380,14 @@ class LogSumExpMin(LogSumExpMax):
         return f"{self.__class__.__name__}({-1 / self.alpha})"
 
 
+def _regular_grid_shape(n_wt, ratio):
+    """Number of columns and full rows of a regular grid of n_wt turbines with about ``ratio`` columns per
+    row, and the number of turbines left over, which start an extra row (fewer than a full row)"""
+    n_col = min(max(int(np.round((n_wt * ratio) ** 0.5)), 1), n_wt)
+    n_row = n_wt // n_col
+    return n_col, n_row, n_wt - n_col * n_row
+
+
 def regular_generic_layout(n_wt, sx, sy, stagger, rotation, x0=0, y0=0, ratio=1.0):
     '''
     Parameters
@@ -404,13 +412,7 @@ def regular_generic_layout(n_wt, sx, sy, stagger, rotation, x0=0, y0=0, ratio=1.
 
      '''
 
-    if ratio > 1:
-        n_row = int(np.round((n_wt * ratio) ** 0.5))
-        n_col = int(n_wt / n_row)
-    else:
-        n_col = int(np.round((n_wt * ratio) ** 0.5))
-        n_row = int(n_wt / n_col)
-    rest = n_wt - n_col * n_row
+    n_col, n_row, rest = _regular_grid_shape(n_wt, ratio)
     theta = np.radians(_np2scalar(rotation))
     R = np.array([[np.cos(theta), -np.sin(theta)],
                   [np.sin(theta), np.cos(theta)]])
@@ -449,13 +451,7 @@ def regular_generic_layout_gradients(n_wt, sx, sy, stagger, rotation, x0=0, y0=0
 
      '''
 
-    if ratio > 1:
-        n_row = int(np.round((n_wt * ratio) ** 0.5))
-        n_col = int(n_wt / n_row)
-    else:
-        n_col = int(np.round((n_wt * ratio) ** 0.5))
-        n_row = int(n_wt / n_col)
-    rest = n_wt - n_col * n_row
+    n_col, n_row, rest = _regular_grid_shape(n_wt, ratio)
     theta = np.radians(_np2scalar(rotation))
     R = np.array([[np.cos(theta), -np.sin(theta)],
                   [np.sin(theta), np.cos(theta)]])

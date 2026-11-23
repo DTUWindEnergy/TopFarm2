@@ -421,7 +421,10 @@ def test_is_number():
     (12, 1.0, 3, 4),  # full grid
     (13, 1.0, 4, 3),  # one turbine in an extra row
     (13, 0.5, 3, 4),
-    (100, 1.25, 9, 11),
+    (100, 1.25, 11, 9),
+    (12, 2.0, 5, 2),  # two turbines in an extra row
+    (100, 4.0, 20, 5),  # the transpose of ratio 1 / 4
+    (100, 0.25, 5, 20),
 ])
 def test_regular_generic_layout(n_wt, ratio, n_col, n_row):
     sx, sy, stagger = 5., 4., 1.
@@ -440,7 +443,7 @@ def test_regular_generic_layout(n_wt, ratio, n_col, n_row):
     npt.assert_array_almost_equal(np.hypot(x_r - 20, y_r - 40), np.hypot(x - 20, y - 40))
 
 
-@pytest.mark.parametrize('n_wt, ratio', [(12, 1.0), (13, 1.0), (13, 0.5), (100, 1.25)])
+@pytest.mark.parametrize('n_wt, ratio', [(12, 1.0), (13, 1.0), (13, 0.5), (100, 1.25), (12, 2.0), (60, 1.5)])
 def test_regular_generic_layout_gradients(n_wt, ratio):
     args = {'sx': 5., 'sy': 4., 'stagger': 1., 'rotation': 35.}
     gradients = regular_generic_layout_gradients(n_wt, **args, x0=20, y0=40, ratio=ratio)
@@ -450,14 +453,6 @@ def test_regular_generic_layout_gradients(n_wt, ratio):
         xy_step = regular_generic_layout(n_wt, **{**args, wrt: args[wrt] + step}, x0=20, y0=40, ratio=ratio)
         npt.assert_array_almost_equal(dx, (xy_step[0] - xy[0]) / step, 5)
         npt.assert_array_almost_equal(dy, (xy_step[1] - xy[1]) / step, 5)
-
-
-@pytest.mark.xfail(strict=True, raises=ValueError, reason="with ratio > 1, the turbines left over after "
-                   "the full rows can fill a row or more, which the extra row doesn't handle")
-def test_regular_generic_layout_long_remainder():
-    # 5 rows of 2 turbines leave 2 turbines
-    x, _ = regular_generic_layout(12, 5., 4., 0., rotation=0, ratio=2.0)
-    assert len(x) == 12
 
 
 def test_plot_list_recorder():

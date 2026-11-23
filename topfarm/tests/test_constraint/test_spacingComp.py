@@ -246,3 +246,5 @@ def test_spacing_type_satisfy():
     npt.assert_array_equal(state['y'], 0)
     assert state['x'][2] == 20
     npt.assert_almost_equal(state['x'][0] + state['x'][1], 3)
+    # it stops once the pair is far enough apart: each step widens the gap by 40%
+    assert 4 <= state['x'][1] - state['x'][0] < 4 * 1.4
