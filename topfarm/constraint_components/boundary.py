@@ -184,10 +184,13 @@ class BoundaryBaseComp(ConstraintComponent):
 
     def compute_partials(self, inputs, partials):
         # return Jacobian dict
+        args = {xy: inputs[k] for xy, k in zip('xy', [topfarm.x_key, topfarm.y_key])}
+        if topfarm.type_key in inputs:  # turbine-specific boundaries, as in compute
+            args['type'] = inputs[topfarm.type_key]
         if not self.relaxation:
-            dx, dy = self.gradients(**{xy: inputs[k] for xy, k in zip('xy', [topfarm.x_key, topfarm.y_key])})
+            dx, dy = self.gradients(**args)
         else:
-            dx, dy, dt = self.gradients(**{xy: inputs[k] for xy, k in zip('xy', [topfarm.x_key, topfarm.y_key])})
+            dx, dy, dt = self.gradients(**args)
 
         partials['boundaryDistances', topfarm.x_key] = dx
         partials['boundaryDistances', topfarm.y_key] = dy
@@ -952,7 +955,8 @@ class TurbineSpecificBoundaryComp(MultiPolygonBoundaryComp):
             sign_i[idx] = self.sign(Dist_ij)
             Dist_i[idx] = Dist_ij[np.arange(sum(idx)), np.argmin(np.abs(Dist_ij), axis=1)]
             dDdx_i[idx], dDdy_i[idx] = dDdk_ijk[np.arange(sum(idx)), np.argmin(np.abs(Dist_ij), axis=1), :].T
-        self._cache_input = (np.array([x, y]), np.asarray(types))
+        # copy the types: types can be a view of the component's input, which changes in place
+        self._cache_input = (np.array([x, y]), np.array(types))
         self._cache_output = [Dist_i, dDdx_i, dDdy_i, sign_i]
         return self._cache_output
 

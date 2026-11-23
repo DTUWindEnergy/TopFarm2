@@ -334,9 +334,6 @@ def test_turbine_specific_constraint_in_problem():
     np.testing.assert_allclose(tf["boundaryDistances"], [-5, 5, 5])
 
 
-@pytest.mark.xfail(strict=True, reason="calc_distance_and_gradients caches a view of the type input "
-                   "(np.asarray), so the cache sees the new types as the cached ones and returns the "
-                   "distances of the old types")
 def test_turbine_specific_constraint_new_types_same_positions():
     tf = two_type_problem()
     tf.evaluate()
@@ -344,8 +341,6 @@ def test_turbine_specific_constraint_new_types_same_positions():
     np.testing.assert_allclose(tf["boundaryDistances"], [-5, 5, 10])
 
 
-@pytest.mark.xfail(strict=True, reason="compute_partials doesn't pass the turbine types to "
-                   "gradients(), so every turbine gets the gradient of the type-0 boundary")
 def test_turbine_specific_constraint_partials():
     tf = two_type_problem()
     # move turbine 2 next to a corner of the exclusion zone, where the small and large turbines'
