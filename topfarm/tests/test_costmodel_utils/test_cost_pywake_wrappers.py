@@ -189,3 +189,38 @@ def test_additional_turbines_py_wake_wrapper_brings_up_failed_pywake_aep_call():
     with pytest.raises(ValueError) as excinfo:
         comp.cost_function(**design_vars)
     assert UNHANDLED_PYWAKE_ERROR_MSG in str(excinfo.value)
+
+
+def test_aep4smart_start_map_is_for_the_type_to_place(monkeypatch):
+    """Each AEP map that guides smart start is computed for the type of the turbine to place, at its hub height"""
+    from py_wake.deficit_models.noj import NOJ
+    from py_wake.site._site import UniformSite
+    from py_wake.wind_farm_models.wind_farm_model import SimulationResult
+    from py_wake.wind_turbines import WindTurbines
+    from py_wake.wind_turbines.power_ct_functions import CubePowerSimpleCt
+
+    wts = WindTurbines(names=['T1', 'T2', 'T3'], diameters=[60, 80, 100], hub_heights=[110, 130, 150],
+                       powerCtFunctions=[CubePowerSimpleCt(power_rated=200 * d ** 2, power_unit='W') for d in (60, 80, 100)])
+    wfm = NOJ(UniformSite([1], .1), wts)
+    maps = []
+    aep_map = SimulationResult.aep_map
+
+    def recording_aep_map(self, grid=None, type=0, **kwargs):
+        maps.append((int(np.atleast_1d(type)[0]), float(np.unique(grid.h)[0])))
+        return aep_map(self, grid, type=type, **kwargs)
+    monkeypatch.setattr(SimulationResult, 'aep_map', recording_aep_map)
+    X, Y = np.array([0., 500.]), np.array([0., 0.])
+
+    # predefined types, one per turbine in placement order
+    types = [2, 2, 1, 0]
+    aep4smart_start = PyWakeAEPCostModelComponent(wfm, n_wt=4).get_aep4smart_start(type=types, wd=[270], ws=[10])
+    for i in range(len(types)):
+        aep4smart_start(X, Y, 1000. * np.arange(1, i + 1), np.zeros(i))
+    assert maps == [(t, wts.hub_height(t)) for t in types]
+
+    # smart start choosing the type: a map for each candidate type
+    maps.clear()
+    aep4smart_start = PyWakeAEPCostModelComponent(wfm, n_wt=4).get_aep4smart_start(wd=[270], ws=[10])
+    for t in range(3):
+        aep4smart_start(X, Y, [], [], t, [])
+    assert maps == [(t, wts.hub_height(t)) for t in range(3)]

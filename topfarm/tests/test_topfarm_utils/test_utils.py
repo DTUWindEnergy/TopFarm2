@@ -179,11 +179,13 @@ def test_smart_start_aep_map(seed, radius, resolution, tol):
     npt.assert_almost_equal(aep_1wt * n_wt, tf['AEP'], tol)
 
 
-def test_smart_start_aep_map_types(seed=1, radius=750, resolution=10):
-    x_ref = [0.0, -240.0, 700.0, -730.0, -550.0, 390.0, -600.0, 570.0, -130.0, 220.0, -180.0, 20.0, -510.0, 230.0, 670.0, 160.0]
-    y_ref = [-690.0, 700.0, -70.0, -100.0, -490.0, 470.0, 450.0, -480.0, 120.0, -80.0, -300.0, 450.0, 140.0, -460.0, 300.0, 730.0]
-    ts_ref = [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 0, 0, 0]
-    aep_ref = 96.86027158
+def test_smart_start_aep_map_types(seed=3, radius=750, resolution=10):
+    # 16 turbines, most with 400 m spacing, nearly fill the circle, and the greedy placement runs out of room
+    # for some seeds (seed 1 since the AEP maps use each type's own hub height); seed 3 places all of them
+    x_ref = [-220.0, 650.0, -60.0, 580.0, -160.0, -720.0, -600.0, 190.0, 130.0, -430.0, 470.0, -210.0, 380.0, -540.0, 730.0, 100.0]
+    y_ref = [-190.0, 140.0, 730.0, -470.0, -730.0, 190.0, -450.0, 200.0, -450.0, 570.0, 580.0, 230.0, -170.0, -90.0, -170.0, -110.0]
+    ts_ref = [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 0, 0]
+    aep_ref = 100.21763198
     site = IEA37Site(16)
     n_wt = 16
     x, y = site.initial_position.T

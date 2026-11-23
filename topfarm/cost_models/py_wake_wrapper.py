@@ -100,16 +100,18 @@ class PyWakeAEPCostModelComponent(AEPCostModelComponent):
             wd = np.arange(360)
 
         def aep4smart_start(X, Y, wt_x, wt_y, T=0, wt_t=0):
-            H = np.full(X.shape, self.windFarmModel.windTurbines.hub_height())
             if type == 0:
+                # smart start chooses the types: the map is for candidate type T, after turbines of types wt_t
                 sim_res = self.windFarmModel(wt_x, wt_y, type=wt_t, wd=wd, ws=ws, n_cpu=self.n_cpu, **kwargs)
                 next_type = T
             else:
+                # predefined types, one per turbine in placement order: the map is for the next turbine's type
                 type_ = np.atleast_1d(type)
                 t = np.zeros_like(wt_x) + type_[:len(wt_x)]
                 sim_res = self.windFarmModel(wt_x, wt_y, type=t, wd=wd, ws=ws, n_cpu=self.n_cpu, **kwargs)
-                H = np.full(X.shape, self.windFarmModel.windTurbines.hub_height())
-                next_type = type_[min(len(type_) - 1, len(wt_x) + 1)]
+                next_type = type_[min(len(type_) - 1, len(wt_x))]
+            # the flow at the hub height of the turbine to place
+            H = np.full(X.shape, self.windFarmModel.windTurbines.hub_height(next_type))
             return sim_res.aep_map(Points(X, Y, H), type=next_type, n_cpu=self.n_cpu).values
         return aep4smart_start
 
