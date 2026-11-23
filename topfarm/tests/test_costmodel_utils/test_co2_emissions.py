@@ -212,3 +212,32 @@ def test_co2_components_wired_into_topfarm_problem():
     assert recorder['lca_co2'][-1] > 0
     assert recorder['om_co2_lifetime'][-1] > 0
     assert recorder['co2_displaced'][-1] > 0
+
+
+def test_co2_displacement_example_data():
+    """The packaged hourly example series load aligned, and displacement on them saturates at the
+    emissions of all the fossil generation running"""
+    from topfarm.examples.data.co2_displacement import (
+        load_dk2_wind_and_genmix, load_dutch_wind_mdf, load_hkn_wind)
+
+    ws_dk2, wd_dk2, genmix = load_dk2_wind_and_genmix()
+    ws_nl, wd_nl = load_hkn_wind()
+    mdf_nl = load_dutch_wind_mdf()
+    for series in [ws_dk2, wd_dk2, *genmix.values(), ws_nl, wd_nl, mdf_nl]:
+        assert series.shape == (8760,)
+        assert np.all(np.isfinite(series))
+    for ws, wd in [(ws_dk2, wd_dk2), (ws_nl, wd_nl)]:
+        assert np.all((ws >= 0) & (ws < 40))
+        assert np.all((wd >= 0) & (wd <= 360))
+    assert sorted(genmix) == ['Fossil Gas', 'Fossil Hard coal', 'Fossil Oil']
+    assert all(np.all(g >= 0) for g in genmix.values())
+
+    emission_factors = {'Fossil Oil': 700.0, 'Fossil Gas': 450.0, 'Fossil Hard coal': 900.0}
+    order = ['Fossil Oil', 'Fossil Gas', 'Fossil Hard coal']
+    all_fossil = sum(genmix.values())
+    all_fossil_co2 = sum(emission_factors[f] * genmix[f] for f in order) / 1000.0
+    displaced_all = co2_displaced_reverse_merit_order(all_fossil + 1.0, genmix, emission_factors, order)
+    np.testing.assert_allclose(displaced_all, all_fossil_co2)
+    displaced_half = co2_displaced_reverse_merit_order(all_fossil / 2, genmix, emission_factors, order)
+    assert np.all(displaced_half <= displaced_all)
+    assert displaced_half.sum() < displaced_all.sum()

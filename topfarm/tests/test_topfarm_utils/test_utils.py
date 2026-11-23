@@ -12,6 +12,9 @@ from topfarm.utils import (
     LogSumExpMin,
     _np2scalar,
     is_number,
+    plot_list_recorder,
+    regular_generic_layout,
+    regular_generic_layout_gradients,
 )
 from topfarm.tests import npt
 from topfarm import TopFarmProblem
@@ -323,3 +326,68 @@ def test_is_number():
     assert is_number([1, 2, 3]) == False
     assert is_number(None) == False
     assert is_number(np.bool_(True)) == False
+
+
+@pytest.mark.parametrize('n_wt, ratio, n_col, n_row', [
+    (12, 1.0, 3, 4),  # full grid
+    (13, 1.0, 4, 3),  # one turbine in an extra row
+    (13, 0.5, 3, 4),
+    (100, 1.25, 9, 11),
+])
+def test_regular_generic_layout(n_wt, ratio, n_col, n_row):
+    sx, sy, stagger = 5., 4., 1.
+    x, y = regular_generic_layout(n_wt, sx, sy, stagger, rotation=0, x0=20, y0=40, ratio=ratio)
+    assert len(x) == n_wt
+    npt.assert_array_almost_equal(np.unique(x.round(9)), 20 + sx * np.arange(n_col))
+    # every other column is staggered
+    full_rows = n_col * n_row
+    npt.assert_array_almost_equal(y[:full_rows].reshape(n_row, n_col)[:, 0], 40 + sy * np.arange(n_row))
+    npt.assert_array_almost_equal(np.diff(y[:full_rows].reshape(n_row, n_col)[0]), stagger * (-1) ** np.arange(n_col - 1))
+    # the remaining turbines start a new row
+    npt.assert_array_almost_equal(y[full_rows:] - y[full_rows - n_col:full_rows - n_col + n_wt - full_rows], sy)
+
+    # rotating the layout about (x0, y0) keeps the distances to it
+    x_r, y_r = regular_generic_layout(n_wt, sx, sy, stagger, rotation=35, x0=20, y0=40, ratio=ratio)
+    npt.assert_array_almost_equal(np.hypot(x_r - 20, y_r - 40), np.hypot(x - 20, y - 40))
+
+
+@pytest.mark.parametrize('n_wt, ratio', [(12, 1.0), (13, 1.0), (13, 0.5), (100, 1.25)])
+def test_regular_generic_layout_gradients(n_wt, ratio):
+    args = {'sx': 5., 'sy': 4., 'stagger': 1., 'rotation': 35.}
+    gradients = regular_generic_layout_gradients(n_wt, **args, x0=20, y0=40, ratio=ratio)
+    xy = regular_generic_layout(n_wt, **args, x0=20, y0=40, ratio=ratio)
+    step = 1e-6
+    for (dx, dy), wrt in zip(np.reshape(gradients, (3, 2, n_wt)), ['sx', 'sy', 'rotation']):
+        xy_step = regular_generic_layout(n_wt, **{**args, wrt: args[wrt] + step}, x0=20, y0=40, ratio=ratio)
+        npt.assert_array_almost_equal(dx, (xy_step[0] - xy[0]) / step, 5)
+        npt.assert_array_almost_equal(dy, (xy_step[1] - xy[1]) / step, 5)
+
+
+@pytest.mark.xfail(strict=True, raises=ValueError, reason="with ratio > 1, the turbines left over after "
+                   "the full rows can fill a row or more, which the extra row doesn't handle")
+def test_regular_generic_layout_long_remainder():
+    # 5 rows of 2 turbines leave 2 turbines
+    x, _ = regular_generic_layout(12, 5., 4., 0., rotation=0, ratio=2.0)
+    assert len(x) == 12
+
+
+def test_plot_list_recorder():
+    from topfarm.cost_models.dummy import DummyCost
+    tf = TopFarmProblem(
+        design_vars={'x': ([0., 2.], -5, 5), 'y': ([0., 1.], -5, 5)},
+        cost_comp=DummyCost(np.array([[1., 1.], [3., 0.]]), ['x', 'y']),
+        driver=EasyScipyOptimizeDriver(disp=False, maxiter=5))
+    _, _, recorder = tf.optimize()
+
+    plot_list_recorder(recorder, dont_plot=['cost'])
+    fig = plt.gcf()
+    # a subplot per scalar series, against the iteration counter
+    keys = recorder.keys()  # iterating the recorder itself doesn't give its keys
+    expected = [k for k in keys if recorder[k].ndim == 1 and k not in
+                ['cost', 'counter', 'plot_counter', 'iteration_coordinate', 'success', 'msg']]
+    assert 'x' not in expected and len(expected) > 0
+    assert [ax.get_title() for ax in fig.axes] == expected
+    for ax, k in zip(fig.axes, expected):
+        line, = ax.lines
+        npt.assert_array_equal(line.get_xdata(), recorder['counter'])
+        npt.assert_array_equal(line.get_ydata(), recorder[k])

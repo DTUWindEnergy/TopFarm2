@@ -202,3 +202,47 @@ def test_partials_many_turbines(aggfunc):
     except ValueError as err:
         print(str(err))
         raise
+
+
+def spacing_type_problem(**kwargs):
+    """Three turbines on a line; type 0 needs 2 m spacing and type 1 needs 6 m, so a mixed pair needs 4 m"""
+    from topfarm.constraint_components.spacing import SpacingTypeConstraint
+    from topfarm.cost_models.cost_model_wrappers import CostModelComponent
+    x, y, types = np.array([0., 3., 20.]), np.zeros(3), np.array([0, 1, 1])
+    tf = TopFarmProblem(
+        design_vars={'x': x, 'y': y, 'type': (types, 0, 1)},
+        cost_comp=CostModelComponent(input_keys=['x', 'y'], n_wt=3, cost_function=lambda x, y: float(np.sum(x))),
+        constraints=[SpacingTypeConstraint(np.array([2., 6.]), **kwargs)])
+    tf.evaluate()
+    return tf, tf.model.constraint_group.spacing_type_comp
+
+
+@pytest.mark.parametrize('full_aggregation, expected', [
+    (None, [3**2 - 4**2, 20**2 - 4**2, 17**2 - 6**2]),  # per pair: (0, 1), (0, 2), (1, 2)
+    (False, [3**2 - 4**2, 3**2 - 4**2, 17**2 - 6**2]),  # per turbine: its closest pair
+    (True, [3**2 - 4**2]),  # the farm's closest pair
+])
+def test_spacing_type(full_aggregation, expected):
+    kwargs = {} if full_aggregation is None else {'aggregation_function': StrictMin(),
+                                                  'full_aggregation': full_aggregation}
+    tf, comp = spacing_type_problem(**kwargs)
+    npt.assert_array_almost_equal(tf[comp.constraint_key], expected)
+
+
+def test_spacing_type_plot():
+    import matplotlib.pyplot as plt
+    _, comp = spacing_type_problem()
+    _, ax = plt.subplots()
+    comp.plot(ax)
+    # a circle of half the type's spacing around each turbine
+    assert [(tuple(c.center), c.radius) for c in ax.patches] == [((0, 0), 1), ((3, 0), 3), ((20, 0), 3)]
+
+
+def test_spacing_type_satisfy():
+    _, comp = spacing_type_problem()
+    state = comp.satisfy({'x': np.array([0., 3., 20.]), 'y': np.zeros(3), 'type': np.array([0., 1., 1.])})
+    assert np.all(comp._compute(state['x'], state['y'], np.array([0, 1, 1])) >= 0)
+    # only the pair that was too close moves, symmetrically along the line between them
+    npt.assert_array_equal(state['y'], 0)
+    assert state['x'][2] == 20
+    npt.assert_almost_equal(state['x'][0] + state['x'][1], 3)
