@@ -615,9 +615,15 @@ class TopFarmProblem(Problem):
         return np.array([self[k] for k in [topfarm.x_key, topfarm.y_key]]).T
 
     def smart_start(self, XX, YY, ZZ=None, min_space=None, radius=None, random_pct=0, plot=False, seed=None, types=None, show_progress=True):
+        """Place turbines one at a time on the best points of ``(XX, YY)`` inside the problem's boundaries.
+
+        When ``radius`` is given, each point's value is averaged over all grid points within ``radius``;
+        to cover the full rotor of candidates near the boundary, provide a grid that extends at least
+        ``radius`` outside the boundary (e.g. from a ``radius``-buffered bounding box). Points farther
+        than ``radius`` outside the boundary are filtered out before ``smart_start`` runs.
+        """
         if XX.shape != YY.shape:
             raise ValueError(f"XX and YY must have the same shape, got {XX.shape} and {YY.shape}")
-        ZZ_is_func = hasattr(ZZ, '__call__')
         spacing_comp_lst = [c for c in self.model.constraint_components if isinstance(c, SpacingComp)]
         if min_space is not None:
             min_spacing = min_space
@@ -629,22 +635,24 @@ class TopFarmProblem(Problem):
         if not types:
             min_spacing = np.max(min_spacing)
         X, Y = XX.flatten(), YY.flatten()
-        if not ZZ_is_func:
-            if ZZ is None:
-                ZZ = np.full(XX.shape, 0)
-            Z = ZZ.flatten()
-        else:
-            Z = ZZ
+        if ZZ is None:
+            ZZ = np.full(XX.shape, 0)
+        # turbines go inside the boundaries; points up to radius outside still count in the averages over radius
+        keep = np.ones(X.size, dtype=bool)
+        candidates = np.ones(X.size, dtype=bool)
+        margin = radius * (1 + 1e-9) if radius is not None else 0
         for comp in self.model.constraint_components:
             if isinstance(comp, BoundaryBaseComp):
                 dist = comp.distances(X, Y)
                 if len(dist.shape) == 2:
                     dist = dist.min(1)
-                mask = dist >= 0
-                X, Y = X[mask], Y[mask]
-                if not ZZ_is_func:
-                    Z = Z[mask]
-        res = smart_start(X, Y, Z, self.n_wt, min_spacing, radius, random_pct, plot, seed=seed, types=types, show_progress=show_progress)
+                keep &= dist >= -margin
+                candidates &= dist >= 0
+        X, Y, candidates = X[keep], Y[keep], candidates[keep]
+        if not callable(ZZ):
+            ZZ = np.asarray(ZZ, dtype=float).reshape(-1, keep.size)[:, keep]
+        res = smart_start(X, Y, ZZ, self.n_wt, min_spacing, radius, random_pct, plot, seed=seed, types=types,
+                          show_progress=show_progress, candidates=candidates)
         self.update_state({topfarm.x_key: res[0], topfarm.y_key: res[1]})
         if types:
             self.set_val(topfarm.type_key, res[2])

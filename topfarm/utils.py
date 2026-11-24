@@ -11,14 +11,28 @@ from tqdm import tqdm
 from abc import abstractmethod, ABC
 from scipy.special import gamma
 from scipy.optimize import fsolve
+from scipy import sparse
+from scipy.spatial import cKDTree
 import pandas as pd
 import numbers
 
 
-def smart_start(XX, YY, ZZ, N_WT, min_space, radius=None, random_pct=0, plot=False, seed=None, types=None, show_progress=True):
-    """Selects the a number of gridpoints (N_WT) in the grid defined by x and y,
-    where ZZ has the maximum value, while chosen points spacing (min_space)
-    is respected.
+def _rotor_average(x, y, radius):
+    """Sparse matrix that averages values at the points (x, y) over all points within radius of each point,
+    the point itself included"""
+    n = len(x)
+    # the slack keeps points at exactly radius (e.g. on a grid) whose distance rounds to slightly more
+    i, j = cKDTree(np.column_stack([x, y])).query_pairs(radius * (1 + 1e-9), output_type='ndarray').T
+    rows = np.concatenate([i, j, np.arange(n)])
+    cols = np.concatenate([j, i, np.arange(n)])
+    neighbours = sparse.csr_matrix((np.ones(rows.size), (rows, cols)), shape=(n, n))
+    return sparse.diags(1 / np.bincount(rows, minlength=n)) @ neighbours
+
+
+def smart_start(XX, YY, ZZ, N_WT, min_space, radius=None, random_pct=0, plot=False, seed=None, types=None,
+                show_progress=True, candidates=None):
+    """Places N_WT turbines one at a time on the points (XX, YY) where ZZ is highest, each at least
+    min_space from the turbines placed before.
 
     Parameters
     ----------
@@ -26,20 +40,31 @@ def smart_start(XX, YY, ZZ, N_WT, min_space, radius=None, random_pct=0, plot=Fal
         x coordinates
     YY : array_like
         y coordinates
-    ZZ : array_like
-        Values at (XX, YY) of the desired variable in the
-        grid points. This could be e.g. the AEP or wind speed.
+    ZZ : array_like or callable
+        Values at (XX, YY) of the desired variable, e.g. the AEP or wind speed, or a function that gives them:
+        ZZ(x, y, xs, ys) for the points (x, y) after turbines at (xs, ys), and with types
+        ZZ(x, y, xs, ys, t, ts) for a turbine of type t after turbines of types ts.
     N_WT : integer
         number of wind turbines
     min_space: float
         minimum space between turbines
+    radius : float or None
+        if given, the value of each point is averaged over all points within radius (e.g. the rotor radius)
+        before each turbine is placed, including points where no turbine can be placed (near placed
+        turbines or outside the candidates), since the average describes the flow over the rotor.
+        When using ``candidates`` (or ``TopFarmProblem.smart_start``), provide a grid extending at least
+        ``radius`` outside the boundary (e.g. from a ``radius``-buffered bounding box) so boundary
+        candidates have their full rotor covered
     random_pct : float
         select by random position of the <random_pct> best points
     plot : boolean
         if True, each step is plotted in new figure
     types : array_like of integers or None
-        list of turbine type numbers e.g. types = [0, 1, 2, 3] for 4 different types. ZZ, min_space and optionally
-        also radius should also have type dimension. if ZZ is callable it should be callable with type argument.
+        list of turbine type numbers e.g. types = [0, 1, 2, 3] for 4 different types. ZZ and min_space
+        should also have type dimension. if ZZ is callable it should be callable with type argument.
+    candidates : array_like of bool or None
+        the points where turbines may be placed, e.g. those inside the boundary; all points if None.
+        The others still count in the averages over radius.
 
     Returns
     -------
@@ -53,121 +78,77 @@ def smart_start(XX, YY, ZZ, N_WT, min_space, radius=None, random_pct=0, plot=Fal
     """
     if not (0 <= random_pct <= 100):
         raise ValueError(f"random_pct must be between 0 and 100, got {random_pct}")
-    ZZ_is_func = hasattr(ZZ, '__call__')
-    if types:
-        n_types = len(types)
-        n_points = XX.size
-        arr = np.zeros((3, n_points, n_types))
-        arr[0, :, :] = XX.ravel()[:, np.newaxis]
-        arr[1, :, :] = YY.ravel()[:, np.newaxis]
-        if ZZ_is_func:
-            arr[2, :, :] = np.zeros_like(arr[0])
-        else:
-            arr[2, :, :] = ZZ.reshape(n_types, -1).T
-    else:
-        if ZZ_is_func:
-            arr = np.array([XX.flatten(), YY.flatten()])
-        else:
-            arr = np.array([XX.flatten(), YY.flatten(), ZZ.flatten()])
+    x, y = np.ravel(XX), np.ravel(YY)
+    # without types, the code below works with a single type
+    type_lst = list(types) if types else [0]
+    min_space = np.atleast_1d(min_space).astype(float)
+    # feasible[i, t]: a turbine of type t may still be placed at point i
+    feasible = np.ones((x.size, len(type_lst)), dtype=bool)
+    if candidates is not None:
+        feasible &= np.asarray(candidates, dtype=bool).ravel()[:, na]
+    n_candidates = int(feasible.any(1).sum())
+    average = None if radius is None else _rotor_average(x, y, radius)
+    if not callable(ZZ):
+        z_all = np.asarray(ZZ, dtype=float).reshape(len(type_lst), x.size).T
+        if average is not None:
+            z_all = average @ z_all
 
-    # set radius to None(faster) if if grid resolution > radius
-    if radius is not None and (np.diff(np.sort(np.unique(arr[0]))).min() > radius and
-                               (np.diff(np.sort(np.unique(arr[1]))).min() > radius)):
-        radius = None
-    xs, ys = [], []
-    if types:
-        type_i = []
+    xs, ys, type_i = [], [], []
     if seed is None:
         seed = np.uint32(int((time.time() - int(time.time())) * 1e8 +
                              multiprocessing.current_process().ident + threading.get_ident()) % (2**31))
         np.random.seed(seed)
         seed = np.random.randint(0, 2**31)
     np.random.seed(seed)
-    mask = np.full(arr.shape[1:], True)
     i_range = range(N_WT)
     if show_progress:
         i_range = tqdm(i_range, desc="Smartstart")
-
     for i in i_range:
-        idx = np.where(mask < 1)
-        if arr.shape[1] == 0:
+        rows = np.flatnonzero(feasible.any(1))
+        if rows.size == 0:
             raise Exception('No feasible positions for wt %d' % i)
-
-        if ZZ_is_func:
-            if random_pct < 100:
-                if types:
-                    z = np.asarray([ZZ(arr[0, :, tt], arr[1, :, tt], xs, ys, tt, type_i) for tt in types]).T
-                    z[idx] = -np.inf
-                    arr[2] = z
-                else:
-                    z = ZZ(arr[0], arr[1], xs, ys)
-            else:
-                z = np.zeros_like(arr[0])
-                if types:
-                    arr[2] = z
+        if not callable(ZZ):
+            z = z_all[rows]
+        elif random_pct == 100:
+            z = np.zeros((rows.size, len(type_lst)))
         else:
-            z = arr[2]
+            # the average over radius needs the values at all points, the plain pick only those of free points
+            points = rows if average is None else np.arange(x.size)
             if types:
-                z[idx] = -np.inf
+                z = np.column_stack([ZZ(x[points], y[points], xs, ys, t, type_i) for t in type_lst])
+            else:
+                z = np.reshape(ZZ(x[points], y[points], xs, ys), (-1, 1))
+            if average is not None:
+                z = (average @ z)[rows]
+        z = np.where(feasible[rows], z, -np.inf)
 
-        if radius is not None:
-            # average over the rotor area, i.e. all points within one radius from the point
-            x, y = arr
-            z = np.array([np.mean(z[ind]) for ind in np.hypot((x - x[:, na]), (y - y[:, na])) < radius])
-
-        # pick one of the <random_pct> best points
-        n_random = np.maximum(1, int(np.round(random_pct / 100 * z.size)))
-        min_z = np.sort(z.ravel())[-(n_random)]
-        if types:
-            choises = np.argwhere(z >= min_z)
-            arg_choise = np.random.choice(np.arange(choises.shape[0]))
-            next_ind, t = choises[arg_choise]
-            next_ind = (next_ind, 0)
-            type_i.append(t)
-        else:
-            next_ind = np.random.choice(np.argwhere(z >= min_z)[:, 0])
-
-        x0 = arr[0][next_ind]
-        y0 = arr[1][next_ind]
+        # pick one of the <random_pct> best feasible points (and types)
+        n_random = max(1, int(np.round(random_pct / 100 * np.isfinite(z).sum())))
+        min_z = np.sort(z[np.isfinite(z)])[-n_random]
+        choices = np.argwhere(z >= min_z)
+        row, t = choices[np.random.choice(len(choices))]
+        x0, y0 = x[rows[row]], y[rows[row]]
         xs.append(x0)
         ys.append(y0)
-
+        type_i.append(t)
         if plot:
-            # if types:
-            #     for typ in types:
-            #         plt.figure()
-            #         c = plt.scatter(arr[0, :, typ], arr[1, :, typ], c=arr[2, :, typ])
-            #         plt.colorbar(c)
-            #         plt.plot(xs, ys, '2k', ms=10)
-            #         plt.plot(xs[-1], ys[-1], '2r', ms=10)
-            #         plt.axis('equal')
-            #         plt.show()
-            # else:
             plt.figure()
-            c = plt.scatter(arr[0], arr[1], c=z)
+            c = plt.scatter(x[rows], y[rows], c=z.max(1))
             plt.colorbar(c)
             plt.plot(xs, ys, '2k', ms=10)
             plt.plot(xs[-1], ys[-1], '2r', ms=10)
             plt.axis('equal')
             plt.draw()
+        # no turbine centre closer than the (mean of the two types') minimum spacing to the new turbine
+        eff_min_space = (min_space + min_space[t]) / 2 if types else min_space
+        feasible &= ((x - x0) ** 2 + (y - y0) ** 2)[:, na] >= eff_min_space[na, :] ** 2
 
-        # Remove all point within min_space from the newly added wt
-        if types:
-            eff_min_space = (min_space + min_space[t]) / 2
-            mask = np.logical_and(mask, ((arr[0, :, 0] - x0) ** 2 + (arr[1, :, 0] - y0) ** 2)[:, na] >= eff_min_space[na, :] ** 2)
-            idx = mask.sum((1)) > 0
-            arr = arr[:, idx, :]
-            mask = mask[idx, :]
-        else:
-            index = np.where((arr[0] - x0)**2 + (arr[1] - y0)**2 >= min_space**2)[0]
-            arr = arr[:, index]
-
-    print(
-        f"{len(XX.flatten())} possible points, {N_WT} wt, {len(XX) / N_WT:.1f} points pr wt, {arr.shape[1]}({arr.shape[1] / len(XX.flatten()) * 100:.0f}%) unused points")
+    n_left = int(feasible.any(1).sum())
+    print(f"{n_candidates} possible points, {N_WT} wt, {n_candidates / N_WT:.1f} points pr wt, "
+          f"{n_left}({n_left / n_candidates * 100:.0f}%) unused points")
     if types:
         return xs, ys, type_i
-    else:
-        return xs, ys
+    return xs, ys
 
 
 def smooth_max(X, alpha, axis=0):
