@@ -1,1 +1,1 @@
-"""Notebook smoke tests for TopFarmProject API."""
+"""Notebook integration tests for the TopFarmProject API."""

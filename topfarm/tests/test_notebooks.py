@@ -1,40 +1,17 @@
+"""Check the documentation notebooks and execute them in Jupyter kernels (with --notebooks, pixi run docs)."""
 import importlib.util
-from unittest.mock import patch
-import matplotlib.pyplot as plt  # fmt:skip
-import os
-import subprocess
-import uuid
+import re
+from pathlib import Path
+
+import nbformat
 import pytest
-from topfarm.tests.notebook import Notebook
+
 import topfarm
-import sys
-import matplotlib  # fmt:skip
-matplotlib.use("Agg")
+from topfarm.tests.notebook_runner import code_cells
 
+pytestmark = pytest.mark.notebook
 
-def no_show(*args, **kwargs):  # fmt:skip
-    pass
-
-
-def no_pause(*args, **kwargs):  # fmt:skip
-    # TopFarm's plot components pause after every update (0.05 s by default); under the Agg backend
-    # that is pure sleeping, which made the notebook tests spend most of their time idle
-    pass
-
-
-plt.show = no_show  # disable plt show that requires the user to close the plot
-plt.ioff()
-
-
-def get_notebooks():  # fmt:skip
-    def get(path):  # fmt:skip
-        return [
-            Notebook(path + f)
-            for f in [f for f in os.listdir(path) if f.endswith(".ipynb")]
-        ]
-    path = os.path.dirname(topfarm.__file__) + "/../docs/notebooks/"
-    return get(path)
-
+NOTEBOOK_DIR = Path(topfarm.__file__).parents[1] / "docs" / "notebooks"
 
 excluded = [
     "wind_farm_cluster.ipynb",  # too long runtime
@@ -48,53 +25,40 @@ optional_requirements = {
     "wake_steering_and_loads.ipynb": ["surrogates_interface", "tensorflow"],
 }
 
+PIP_HEADER = """# Install TopFarm if needed
+import importlib
+if not importlib.util.find_spec("topfarm"):
+    %pip install git+https://gitlab.windenergy.dtu.dk/TOPFARM/TopFarm2.git"""
 
-def notebook_marks(nb):  # fmt:skip
-    marks = [pytest.mark.xdist_group(name=f"{uuid.uuid4()}_group")]
-    required = optional_requirements.get(os.path.basename(nb.filename), [])
+
+def notebook_paths():
+    return [p for p in sorted(NOTEBOOK_DIR.glob("*.ipynb")) if p.name not in excluded]
+
+
+def notebook_param(path):
+    marks = []
+    required = optional_requirements.get(path.name, [])
     missing = [m for m in required if importlib.util.find_spec(m) is None]
     if missing:
         marks.append(pytest.mark.skip(reason=f"needs {', '.join(missing)}"))
-    return marks
+    return pytest.param(path, marks=marks, id=path.name)
 
 
-notebooks = get_notebooks()
-notebooks = [nb for nb in notebooks if os.path.basename(nb.filename) not in excluded]
-grouped_notebooks = [pytest.param(nb, marks=notebook_marks(nb)) for nb in notebooks]
+@pytest.mark.parametrize("path", notebook_paths(), ids=lambda p: p.name)
+def test_notebook_format(path):
+    nb = nbformat.read(path, as_version=4)
+    code = code_cells(nb)
+    assert not code or code[0].source.strip() == PIP_HEADER, \
+        f"the first code cell must be the pip install header:\n{PIP_HEADER}"
+    last = nb.cells[-1] if nb.cells else None
+    assert last is None or last.cell_type != "code" or last.source.strip(), "the notebook ends with an empty code cell"
+    text = "\n".join(cell.source for cell in nb.cells if cell.cell_type == "markdown")
+    for label, url in re.findall(r"\[([^]]*)]\(([^)]*)\)", text):
+        if url.startswith("../_static"):
+            assert (path.parent / url).is_file(), f"missing link target: [{label}]({url})"
 
 
-# OR-Tools (which optiwindnet uses) and TensorFlow each bundle pybind11_abseil's status bindings, and
-# TensorFlow cannot be imported after OR-Tools' math_opt module in the same process ("InitFromTag ...
-# already defined"). A worker that ran a cable-network test earlier would fail these notebooks.
-NEEDS_OWN_PROCESS = {name for name, needs in optional_requirements.items() if "tensorflow" in needs}
-CHECKS = """
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-plt.ioff()
-plt.show = plt.pause = lambda *args, **kwargs: None
-from topfarm.tests.notebook import Notebook
-nb = Notebook(%r)
-nb.check_code(); nb.check_links(); nb.remove_empty_end_cell(); nb.check_pip_header()
-"""
-
-
-@pytest.mark.parametrize(
-    "notebook",
-    grouped_notebooks,
-    ids=[os.path.basename(nb.filename) for nb in notebooks],
-)
-def test_notebooks(notebook):
-    if os.path.basename(notebook.filename) in NEEDS_OWN_PROCESS:
-        done = subprocess.run([sys.executable, "-c", CHECKS % notebook.filename], capture_output=True, text=True,
-                              timeout=1800, check=False)
-        assert done.returncode == 0, notebook.filename + " failed\n" + done.stderr[-4000:]
-        return
-    with patch("matplotlib.pyplot.show", no_show), patch("matplotlib.pyplot.pause", no_pause):
-        try:
-            notebook.check_code()
-            notebook.check_links()
-            notebook.remove_empty_end_cell()
-            notebook.check_pip_header()
-        except Exception as e:
-            raise Exception(notebook.filename + " failed") from e
+@pytest.mark.executes_notebook
+@pytest.mark.parametrize("path", [notebook_param(p) for p in notebook_paths()])
+def test_notebooks(path, run_notebook):
+    run_notebook(path)

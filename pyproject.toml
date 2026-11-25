@@ -79,16 +79,27 @@ packages = ["topfarm"]
 [tool.pytest.ini_options]
 norecursedirs = ["topfarm/tests/deprecated_tests"]
 testpaths = "topfarm/tests"
-addopts = "--cov-report=term-missing:skip-covered --cov-report=html --cov=topfarm --dist=worksteal"
+# --cov-config gives measured subprocesses (e.g. python -m topfarm.project in the Project API tests) the absolute
+# config path; otherwise pytest-cov < 6 lets them look for a config file in their own working directory
+addopts = "-rfEs --cov-report=term-missing:skip-covered --cov-report=html --cov-report=xml --cov=topfarm --cov-config=pyproject.toml --dist=worksteal"
+markers = [
+    "notebook: checks or executes the documentation notebooks; deselected unless pytest runs with --notebooks (pixi run docs)",
+    "executes_notebook: executes a documentation notebook (pixi run notebooks), unlike the quick notebook checks",
+]
 
 [tool.coverage.run]
+# measure the Python subprocesses that tests start (e.g. python -m topfarm.project), each writing its own data file
+patch = ["subprocess"]
+parallel = true
+# patterns start with */ to match in subprocesses too, whose working directory needn't be the repository root
 omit = [
-    "topfarm/tests/*",
-    "topfarm/workshop.py",
-    "topfarm/deprecated_mongo_recorder.py",
-    "topfarm/deprecated_topfarm_problems.py",
-    "topfarm/constraint_components/deprecated_boundary_component.py",
-    "topfarm/_version.py",
+    "*/topfarm/tests/*",
+    "*/topfarm/examples/*",  # example data and setups for the notebooks, not library code
+    "*/topfarm/workshop.py",
+    "*/topfarm/deprecated_mongo_recorder.py",
+    "*/topfarm/deprecated_topfarm_problems.py",
+    "*/topfarm/constraint_components/deprecated_boundary_component.py",
+    "*/topfarm/_version.py",
 ]
 
 [tool.coverage.report]
