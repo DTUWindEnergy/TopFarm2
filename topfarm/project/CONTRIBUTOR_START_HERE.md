@@ -61,10 +61,9 @@ ARCHITECTURE.
 Run the project API suite after every non-trivial change:
 
 ```bash
-# macOS (repo venv)
-.venv/bin/python -m pytest topfarm/tests/project_api/ --no-cov -q
-# Windows (in the activated conda env)
-python -m pytest topfarm/tests/project_api/ --no-cov -q
+pixi run pytest topfarm/tests/project_api/ --no-cov -q
+# or, in your own Python environment:
+pytest topfarm/tests/project_api/ --no-cov -q
 ```
 
 ## Starting The GUI

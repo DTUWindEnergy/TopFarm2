@@ -8,12 +8,12 @@ TOPFARM is developed on a DTU-hosted GitLab instance. External contributors
 should use the public GitHub mirror:
 
 1. Fork `https://github.com/DTUWindEnergy/TopFarm2`.
-2. Clone your fork and install in developer mode:
+2. Clone your fork and install in developer mode (or use [pixi](https://pixi.sh/) with `pixi install`):
 
    ```bash
    git clone https://github.com/<your-username>/TopFarm2.git
    cd TopFarm2
-   pip install -e .
+   pip install -e ".[test]"
    pip install pre-commit
    pre-commit install
    ```
@@ -65,18 +65,17 @@ def my_func(x, n_wt):
 ## Tests
 
 - All new features and bug fixes must include tests.
-- Tests live under `topfarm/tests/`. Mirror the module structure (e.g. tests for `topfarm/utils.py` go in `topfarm/tests/test_utils.py`).
-- Run the test suite with:
+- Tests live under `topfarm/tests/`; place new tests in the matching topic subdirectory or alongside related tests.
+- Run the test suite (including the coverage check configured in `pyproject.toml`) with:
 
   ```bash
-  pytest topfarm/tests/
+  pixi run test
+  # or, in your own Python environment:
+  pytest
   ```
 
-- Aim for 90% coverage on new code. Check with:
-
-  ```bash
-  pytest --cov=topfarm topfarm/tests/
-  ```
+- When running a subset of tests, pass `--no-cov` to bypass the full-suite coverage threshold (e.g. `pytest <path> --no-cov`).
+- Aim for 90% coverage on new code. After a full test run (which writes `coverage.xml`), you can check diff coverage with [diff-cover](https://github.com/Bachmann1234/diff_cover) (e.g. `diff-cover coverage.xml --compare-branch=main --fail-under=90`).
 
 ## Reporting Issues
 
