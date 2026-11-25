@@ -3,16 +3,12 @@ repos:
     hooks:
       - id: pep8
         name: check formatting
-        entry: autopep8 --recursive --ignore=E501,W504 --exclude="topfarm/examples/deprecated" --exit-code --in-place --aggressive topfarm
+        entry: autopep8 --recursive --jobs=0 --ignore=E501,W504 --exclude="topfarm/examples/deprecated" --exit-code --in-place --aggressive topfarm
         language: system
         pass_filenames: false
         stages: [pre-commit]
-  - repo: https://github.com/kynan/nbstripout
-    rev: 0.8.1
-    hooks:
       - id: nbstripout
-        args:
-          [
-            "--extra-keys=metadata.kernelspec metadata.language_info.version",
-          ]
+        name: nbstripout
+        entry: nbstripout --extra-keys="metadata.kernelspec metadata.language_info.version"
+        language: system
         files: ^docs/notebooks/.*\.ipynb$

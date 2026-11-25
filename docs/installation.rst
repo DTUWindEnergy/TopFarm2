@@ -42,9 +42,9 @@ TOPFARM’s base code is open-sourced and freely available on `GitLab
 
     pip install topfarm[tensorflow]
 
-  On Python 3.14, TensorFlow is so far only available as the 2.22.0rc0 pre-release, which pip doesn't install unless asked to, so install it first::
+  On Python 3.14, explicitly allow TensorFlow's 2.22.0rc1 pre-release before installing the extra::
 
-    pip install "tensorflow>=2.22.0rc0"
+    pip install "tensorflow>=2.22.0rc1,<3"
     pip install topfarm[tensorflow]
 
 Developer Installation
@@ -64,11 +64,13 @@ Please install `pre-commit` hooks to ensure that your code is formatted correctl
 Developer environments with pixi
 -------------------------------------
 
-The repository also defines `pixi <https://pixi.sh>`_ environments in ``pyproject.toml``, which the GitLab CI uses and which pin every dependency in ``pixi.lock``. ``py311`` to ``py314`` test one Python version each; ``py314`` and ``default`` (Python 3.13) also contain the optional optimizers (pyoptsparse with IPOPT, pymoo, modopt) and TensorFlow. With pixi installed, from the repository root::
+The repository also defines `pixi <https://pixi.sh>`_ environments in ``pyproject.toml``, which the GitLab CI uses and which pin every dependency in ``pixi.lock``. ``py311`` to ``py314`` test one Python version each; ``py314`` and ``default`` (Python 3.13) also contain the optional optimizers (pyoptsparse with IPOPT, pymoo, modopt), and ``default``, which builds the docs, TensorFlow and surrogates_interface for the notebooks with load surrogates. With pixi installed, from the repository root::
 
    pixi shell -e py314                     # a shell in the Python 3.14 environment
    pixi run test-latest                    # the tests on Python 3.14, as the merge request CI does
    pixi run test-all                       # the tests on Python 3.11 to 3.13
+   pixi run -e py312 test                  # the tests in one environment
+   pixi run docs                           # execute the notebooks and build docs/build/html, as the docs CI job does
    pixi run -e default pre-commit run --all-files
 
 Each environment installs TOPFARM from the checkout in editable mode, so code changes take effect without reinstalling.
@@ -88,4 +90,4 @@ Troubleshooting
 
       conda install -c conda-forge netcdf4 h5py
 
-   choosing an h5py version that TensorFlow accepts (h5py < 3.15 for TensorFlow 2.21), so that pip keeps it, or both with pip in an environment where conda hasn't installed them.
+   choosing an h5py version that TensorFlow accepts (``h5py>=3.11,<3.15`` for TensorFlow 2.21; ``h5py>=3.15.1,<3.16`` for TensorFlow 2.22.0rc1 on Python 3.14), so that pip keeps it, or both with pip in an environment where conda hasn't installed them.

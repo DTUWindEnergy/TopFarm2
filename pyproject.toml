@@ -8,7 +8,7 @@ requires-python = ">=3.11,<3.15"
 dynamic = ["version"]
 dependencies = [
     "py-wake>=2.6.5,<3,!=2.6.14,!=2.6.15",
-    "optiwindnet==0.3.1",  # <0.2.2 imports numba cross2d (unavailable with numpy>=2.5); 0.3.2 needs pythoncdt, not on conda-forge
+    "optiwindnet>=0.3.2,<0.4",
     "costmodels>=0.2.3",  # 0.2.2 declares python<3.13
     "jupyterlab>=4.2.5,<5",
     "pydoe>=1.6,<2",
@@ -38,6 +38,16 @@ external_drivers = [
 # Pure-pip Sphinx toolchain for building the docs without the full pixi/conda stack
 # (gdal, cyipopt, pyoptsparse, ...) - used by the Read the Docs mirror, which doesn't
 # execute notebooks (that already happens on GitLab CI) so doesn't need them anyway.
+# running the test suite, including the notebook tests (topfarm/tests/test_notebooks.py)
+test = [
+  "pytest>=8.3.3,<9",
+  "pytest-xdist>=3.6.1,<4",
+  "pytest-cov>=5.0.0",
+  "nbclient>=0.10.4,<0.12",
+  "nbformat>=5.10.4,<6",
+  "ipykernel>=7.2,<8",
+]
+
 docs = [
   "sphinx>=7.4.7,<8",
   "sphinx_rtd_theme>=3.0.1,<4",
@@ -45,6 +55,7 @@ docs = [
   "nbconvert>=7.16.4,<8",
   "sphinx-tags>=0.0.0,<1",
   "pypandoc>=1.14,<2",
+  "ipykernel>=7.2,<8",  # executes the notebooks, outside Read the Docs
 ]
 
 
@@ -113,18 +124,19 @@ platforms = [{ name = "linux-64-glibc-2-34", platform = "linux-64", glibc = "2.3
 pytest-xdist = ">=3.6.1,<4"
 pytest = ">=8.3.3,<9"
 pytest-cov = ">=5.0.0,<6"
-sphinx = ">=7.4.7,<8"
-sphinx_rtd_theme = ">=3.0.1,<4"
 hatch = ">=1.13.0,<2"
-autopep8 = ">=2.3.1,<3"
+# topfarm's build backend (build-system.requires), so that topfarm builds without an isolated build
+# environment (pypi-options below); CI rebuilds the editable topfarm in every job
+hatchling = ">=1.21,<2"
+hatch-vcs = ">=0.5.0,<0.6"
 git = ">=2.47.0,<3"
-pre-commit = ">=4.0.1,<5"
 pip = ">=24.3.1,<25"
-make = ">=4.4.1,<5"
-pandoc = ">=3.5,<4"
-pypandoc = ">=1.14,<2"
-nbsphinx = ">=0.9.5,<0.10"
-nbconvert = ">=7.16.4,<8"
+# Jupyter packages that also come from PyPI through jupyterlab, a dependency of topfarm; from conda-forge
+# here, so the IPython and ZeroMQ stack doesn't mix conda and PyPI builds. They execute the notebooks in
+# pixi run docs; the other environments need them to collect (and deselect) the notebook tests.
+nbclient = ">=0.10.4,<0.12"
+nbformat = ">=5.10.4,<6"
+ipykernel = ">=7.2,<8"
 ffmpeg = ">=7.1.0,<8"
 netcdf4 = ">=1.7.2,<2"
 hdf5 = ">=1.14.4,<2"
@@ -134,67 +146,90 @@ hdf5 = ">=1.14.4,<2"
 h5py = ">=3.14,<4"
 pyoptsparse = ">=2.11.3,<3"
 cyipopt = ">=1.6.1,<2"
-sphinx-tags = ">=0.0.0,<1"
-gdal = ">=3.9,<4"  # Resolve GDAL via conda-forge (prebuilt osx-arm64), avoid pip build
 jsonschema-with-format-nongpl = ">=4.25.1,<5"  # Provides jsonschema 
 libsqlite = ">=3.40,<4"  # ensure a modern libsqlite3 is present in the env
 panel = ">=1.8,<2"  # Exercise the optional GUI stack in the default test environment.
 
 
+# Resolve GDAL via conda-forge (prebuilt osx-arm64), avoid a pip build there
+# TODO: check whether osx-arm64 still needs this. Nothing in TopFarm, its tests or the dependencies in
+# pixi.lock requires GDAL, so nothing seems to trigger the pip build it was added to avoid (67fda18). If an
+# osx-arm64 install without it works, remove this section and run `pixi lock`.
+[tool.pixi.target.osx-arm64.dependencies]
+gdal = ">=3.9,<4"
+
 [tool.pixi.pypi-dependencies]
 topfarm = { path = ".", editable = true }
 
+[tool.pixi.pypi-options]
+no-build-isolation = ["topfarm"]
+
+# TensorFlow runs PyWake's load surrogates in the layout_and_loads and wake_steering_and_loads notebooks,
+# which only the docs build executes, so only default has this feature. TensorFlow is pinned together
+# with the h5py range it requires: pixi picks the conda h5py before resolving TensorFlow, so without the
+# pin a newer h5py silently downgrades TensorFlow instead.
+# TODO: default stays on Python 3.13 because TensorFlow 2.21 has no Python 3.14 wheels. Once
+# TensorFlow 2.22.0 is released, pin it and the h5py range it requires here, move default to Python 3.14,
+# and run `pixi lock`.
 [tool.pixi.feature.tensorflow.pypi-dependencies]
 topfarm = { path = ".", editable = true, extras = ["tensorflow"] }
-surrogates-interface = ">=4.3.4,<5"  # loads PyWake's load surrogates (layout_and_loads, wake_steering_and_loads notebooks); not on conda-forge
+surrogates-interface = ">=4.3.4,<5"  # loads PyWake's load surrogates; not on conda-forge
+tensorflow = ">=2.21,<2.22"
 
-# Every environment with the tensorflow feature also takes exactly one of the two features below,
-# which pin TensorFlow together with the h5py range it requires. pixi picks the conda h5py before
-# resolving TensorFlow, so without these pins a newer h5py silently downgrades TensorFlow instead.
-[tool.pixi.feature.tensorflow-stable.pypi-dependencies]
-tensorflow = ">=2.21,<3"
-
-[tool.pixi.feature.tensorflow-stable.dependencies]
+[tool.pixi.feature.tensorflow.dependencies]
 h5py = ">=3.14,<3.15"  # TensorFlow 2.21 requires h5py<3.15
 
-# TensorFlow's only Python 3.14 build so far is the 2.22.0rc0 release candidate. Naming a
-# pre-release in the specifier lets the resolver use it for tensorflow alone.
-# TODO: once TensorFlow 2.22.0 is released, set tensorflow-stable to it and to the h5py range it
-# requires, delete this feature, and move default to Python 3.14 with tensorflow-stable. default
-# stays on 3.13 until then because it builds the docs and publishes the package, which shouldn't
-# depend on a pre-release. default then has the features of py314 and default-windows, so remove
-# those two, point test-latest and the automatic Windows CI job to default, and run `pixi lock`.
-[tool.pixi.feature.tensorflow-prerelease.pypi-dependencies]
-tensorflow = ">=2.22.0rc0,<3"
-
-[tool.pixi.feature.tensorflow-prerelease.dependencies]
-h5py = ">=3.15.1,<3.16"  # TensorFlow 2.22.0rc0 requires h5py~=3.15.1
+# Building the docs (pixi run docs, linkcheck); only the default environment builds them
+[tool.pixi.feature.docs-build.dependencies]
+sphinx = ">=7.4.7,<8"
+sphinx_rtd_theme = ">=3.0.1,<4"
+sphinx-tags = ">=0.0.0,<1"
+nbsphinx = ">=0.9.5,<0.10"
+nbconvert = ">=7.16.4,<8"
+pandoc = ">=3.5,<4"
+pypandoc = ">=1.14,<2"
+make = ">=4.4.1,<5"
 
 [tool.pixi.feature.python311]
 dependencies = { python = "3.11.*" }
-tasks = { test311 = "pytest -n auto" }
 
 [tool.pixi.feature.python312]
 dependencies = { python = "3.12.*" }
-tasks = { test312 = "pytest -n auto" }
 
 [tool.pixi.feature.python313]
 dependencies = { python = "3.13.*" }
-tasks = { test313 = "pytest -n auto" }
 
 [tool.pixi.feature.python314]
 dependencies = { python = "3.14.*" }
-tasks = { test314 = "pytest -n auto" }
+
+# Tools for the pre-commit hooks, in default and in the lint environment. lint leaves out the default
+# feature so that CI's formatting job installs only these and doesn't build topfarm.
+[tool.pixi.feature.lint.dependencies]
+autopep8 = ">=2.3.1,<3"
+pre-commit = ">=4.0.1,<5"
+git = ">=2.47.0,<3"  # pre-commit needs git; from conda-forge, since apt is slow on the CI runners
+nbstripout = ">=0.8.1,<0.9"
 
 [tool.pixi.environments]
-py311 = ["python311", "tensorflow", "tensorflow-stable"]
-py312 = ["python312", "tensorflow", "tensorflow-stable"]
-py313 = ["python313", "tensorflow", "tensorflow-stable"]
-py314 = ["python314", "external_drivers", "tensorflow", "tensorflow-prerelease"]
-default = ["python313", "external_drivers", "tensorflow", "tensorflow-stable"]
-default-windows = ["python314", "external_drivers", "tensorflow", "tensorflow-prerelease"]
+py311 = ["python311"]
+py312 = ["python312"]
+py313 = ["python313"]
+py314 = ["python314", "external_drivers"]
+# lint shares the solve group with default, so CI checks formatting with the same autopep8 as default
+default = { features = ["python313", "external_drivers", "tensorflow", "docs-build", "lint"], solve-group = "default" }
+lint = { features = ["lint"], no-default-feature = true, solve-group = "default" }
 
 [tool.pixi.tasks]
-test-all = { depends-on = ["test313", "test312", "test311"] }
-# test314 is also in default-windows, so name the environment; without it the task is ambiguous
-test-latest = { depends-on = [{ task = "test314", environment = "py314" }] }
+# the tests in any environment, e.g. pixi run -e py312 test
+test = "pytest -n auto"
+test-all = { depends-on = [{ task = "test", environment = "py313" }, { task = "test", environment = "py312" },
+                           { task = "test", environment = "py311" }] }
+test-latest = { depends-on = [{ task = "test", environment = "py314" }] }
+# the checks that only read the documentation notebooks (format, links); seconds, so the docs job fails early
+notebook-checks = "pytest --no-cov --notebooks -m 'notebook and not executes_notebook'"
+# execute the documentation notebooks, which the other test tasks deselect, and save them with their outputs
+notebooks = { cmd = "pytest -n auto --no-cov --executed-notebooks=docs/build/executed-notebooks -m executes_notebook", depends-on = ["notebook-checks"] }
+# build docs/build/html with the executed notebooks; Sphinx warnings and notebooks not executed fail it
+docs = { cmd = "python docs/build_html.py", depends-on = ["notebooks"] }
+# check the links in the docs, notebooks included (not executed for this); report in docs/build/linkcheck
+linkcheck = { cmd = "sphinx-build -j auto -b linkcheck -D nbsphinx_execute=never . build/linkcheck", cwd = "docs" }
