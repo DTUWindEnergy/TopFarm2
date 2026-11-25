@@ -1,5 +1,5 @@
 # [1] GitLab page: https://docs.gitlab.com/ee/ci/yaml/#pages
-# [2] CI stages: https://docs.gitlab.com/ee/ci/yaml/#stages
+# [2] CI stages: https://docs.gitlab.com/ee/ci/yaml/#stages; jobs without a stage run in test
 # [3] Tags: https://docs.gitlab.com/ee/ci/yaml/#tags
 
 .run_tests_rules: &run_tests_rules
@@ -8,170 +8,251 @@
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - when: never
 
-# ===== CHECK FORMATTING =====
-test_topfarm_precommit:
+# Keep the pixi environments of each runner slot between jobs, so that a job reinstalls only what changed.
+variables:
+  GIT_CLEAN_FLAGS: -ffdx -e .pixi/
+
+# ensure_env <environment> (Install-PixiEnv on Windows) installs an environment, reusing and checking the
+# one kept from earlier jobs:
+# - pixi install applies lock changes and completes an interrupted install.
+#   It trusts the files of a completed install, though,
+#   so .gitlab/check_pixi_env.py compares them with pixi's records and removes packages that pip installed.
+# - Only damaged packages are reinstalled.
+#   Only if that fails, if the checker can't run, or if the pipeline sets PIXI_ENV_RESET, is the environment
+#   reinstalled from scratch.
+# - The editable topfarm is rebuilt in every job, since hatch-vcs writes topfarm/_version.py for the
+#   current commit only while building it, and git clean deletes it. It builds with the environment's
+#   hatchling and hatch-vcs, without an isolated build environment (pyproject.toml, pypi-options).
+#
+# git: hatch-vcs needs it to version topfarm, and pixi needs it to fetch the PyPI packages that come from git
+# repositories (modopt, array_manager).
+# The pixi image has no git, and apt is slow on the runners, so take git from the small lint environment
+# and link it into /usr/local/bin (jobs run as root).
+.pixi_setup: &pixi_setup
+  - |
+    ensure_env() {
+      local env=$1 prefix=.pixi/envs/$1 damaged rc=0
+      if [ -n "$PIXI_ENV_RESET" ]; then pixi clean -e "$env"; fi
+      pixi install --frozen -e "$env" || rc=$?
+      if [ "$rc" -eq 0 ]; then
+        damaged=$("$prefix/bin/python" -I .gitlab/check_pixi_env.py "$prefix" --quick --remove-foreign) || rc=$?
+      fi
+      if [ "$rc" -eq 1 ] && [ -n "$damaged" ]; then
+        local names
+        mapfile -t names < <(awk '{print $2}' <<< "$damaged" | sort -u)
+        echo "Reinstalling the damaged packages in $env: ${names[*]}"
+        rc=0
+        pixi reinstall --frozen -e "$env" "${names[@]}" || rc=$?
+        if [ "$rc" -eq 0 ]; then
+          "$prefix/bin/python" -I .gitlab/check_pixi_env.py "$prefix" --quick > /dev/null || rc=$?
+        fi
+      fi
+      if [ "$rc" -ne 0 ]; then
+        echo "Reinstalling $env from scratch"
+        pixi clean -e "$env"
+        pixi install --frozen -e "$env" || return
+      fi
+      if [ "$env" != lint ]; then
+        pixi reinstall --frozen -e "$env" topfarm || return
+      fi
+    }
+  - pixi lock --check  # fail if pixi.lock is out of date, before ensure_env would take it for a broken environment
+  - ensure_env lint
+  - ln -sf "$PWD/.pixi/envs/lint/bin/git" /usr/local/bin/git
+
+# what every Linux job has in common
+.linux_job:
   image: ghcr.io/prefix-dev/pixi:latest
-  variables:
-    PRE_COMMIT_HOME: ${CI_PROJECT_DIR}/.cache/pre-commit
-  stage: # build, test, deploy defined by default [2]
-    test
-  script:
-    - apt update && apt install -y git
-    - pixi run -e default pre-commit run --all-files
-  cache:
-    key: pre-commit-cache # Retains cache across all branches
-    paths:
-      - ${PRE_COMMIT_HOME}
+  before_script: *pixi_setup
   tags: # only runners with this tag can do the job [3]
     - linux
+
+# ===== CHECK FORMATTING =====
+test_topfarm_precommit:
+  extends: .linux_job
+  variables:
+    GIT_DEPTH: 1 # --all-files needs no history
+  script:
+    - pixi run --frozen -e lint pre-commit run --all-files --show-diff-on-failure
   <<: *run_tests_rules
 
-# ===== TEST TOPFARM =====
-test_topfarm:
-  image: ghcr.io/prefix-dev/pixi:latest
+# ===== TEST TOPFARM ON LINUX =====
+test_topfarm_linux:
+  extends: .linux_job
   needs:
     - test_topfarm_precommit
-  stage: # build, test, deploy defined by default [2]
-    test
   script:
-    - apt update && apt install -y git
-    - pixi run test-latest
+    - ensure_env py314
+    - pixi run --frozen -e py314 test
   artifacts:
     paths:
       - ./htmlcov
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
     when: always
-  tags: # only runners with this tag can do the job [3]
-    - linux
+  # the pipeline's coverage (merge requests, README badge) is the average of the jobs that report it
+  coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
   <<: *run_tests_rules
 
-# ===== TEST TOPFARM ALL PYTHON VERSIONS =====
-test_topfarm_all_py_versions:
-  image: ghcr.io/prefix-dev/pixi:latest
-  stage: # build, test, deploy defined by default [2]
-    test
+# ===== TEST TOPFARM ON LINUX ALL PYTHON VERSIONS =====
+test_topfarm_linux_all_py_versions:
+  extends: .linux_job
+  # one job per Python version, so they run in parallel; together they cover the test-all task
+  parallel:
+    matrix:
+      - PY_VERSION: ["311", "312", "313"]
   script:
-    - apt update && apt install -y git
-    - pixi run test-all
-  tags: # only runners with this tag can do the job [3]
-    - linux
+    - ensure_env py$PY_VERSION
+    - pixi run --frozen -e py$PY_VERSION test
   when: manual
   allow_failure: true
 
 # ===== TEST TOPFARM ON WINDOWS =====
-# The Windows jobs keep .pixi between jobs on a runner (GIT_CLEAN_FLAGS: -e .pixi/), since installing an
-# environment takes about half an hour there. Install-PixiEnv reuses a kept environment only if the same
-# pixi installed it completely from the same pixi.lock in the same image, and otherwise reinstalls it;
-# it then imports the main packages, so a broken environment fails before the tests start.
-# topfarm/_version.py is kept too: hatch-vcs writes it only while building the editable install, which a
-# reused environment skips, and git clean -x would delete it.
+# Contingency for the current single-CPU, overloaded Windows runner: run pytest serially and cap
+# numerical-library threads. The notebooks are deselected, as on Linux; test_docs_build executes them.
+# On a runner with sufficient CPU and RAM, replace Test-TopFarmWindows calls with the existing
+# parallel tasks (commented next to each call). The numerical thread caps can stay at 1 to avoid
+# nested BLAS parallelism inside pytest workers; tune them only against measured capacity.
+.windows_variables:
+  variables: &windows_variables
+    OPENBLAS_NUM_THREADS: "1"
+    OMP_NUM_THREADS: "1"
+    MKL_NUM_THREADS: "1"
+    NUMEXPR_NUM_THREADS: "1"
+
+# Install-PixiEnv does what ensure_env does on Linux (see .pixi_setup), which matters most here: installing
+# an environment from scratch takes about 20 minutes on the Windows runner.
 .windows_before_script: &windows_before_script
   - pixi self-update  # the image's pixi lags ghcr.io/prefix-dev/pixi:latest used by the Linux jobs
   - pixi --version
+  - pixi lock --check  # fail if pixi.lock is out of date, before Install-PixiEnv would take it for a broken environment
   - |
     function Install-PixiEnv([string]$envName) {
-      $stamp = ".pixi/$envName.ci-stamp"
-      $want = "$(pixi --version) $env:CI_JOB_IMAGE $((Get-FileHash pixi.lock).Hash)"
-      if (-not (Test-Path $stamp) -or (Get-Content $stamp -Raw).Trim() -ne $want) {
+      $prefix = ".pixi/envs/$envName"
+      $python = "$prefix/python.exe"
+      $checker = ".gitlab/check_pixi_env.py"
+      $damaged = @()
+      if ($env:PIXI_ENV_RESET) { pixi clean -e $envName }
+      pixi install --frozen -e $envName
+      $rc = $LASTEXITCODE
+      if ($rc -eq 0) {
+        if (Test-Path $python) {
+          $damaged = @(& $python -I $checker $prefix --quick --remove-foreign)
+          $rc = $LASTEXITCODE
+        } else {
+          $rc = 2
+        }
+      }
+      if ($rc -eq 1 -and $damaged.Count -gt 0) {
+        $names = @($damaged | ForEach-Object { ($_ -split ' ', 2)[1] } | Sort-Object -Unique)
+        Write-Host "Reinstalling the damaged packages in ${envName}: $($names -join ' ')"
+        pixi reinstall --frozen -e $envName @names
+        $rc = $LASTEXITCODE
+        if ($rc -eq 0) {
+          & $python -I $checker $prefix --quick | Out-Null
+          $rc = $LASTEXITCODE
+        }
+      }
+      if ($rc -ne 0) {
         Write-Host "Reinstalling $envName from scratch"
         pixi clean -e $envName
+        pixi install --frozen -e $envName
+        if ($LASTEXITCODE -ne 0) { throw "pixi install -e $envName failed" }
       }
-      Remove-Item $stamp -ErrorAction SilentlyContinue  # an interrupted install leaves no stamp
-      pixi install --frozen -e $envName
-      if ($LASTEXITCODE -ne 0) { throw "pixi install -e $envName failed" }
-      pixi run --frozen -e $envName python -c "import topfarm, py_wake, netCDF4, h5py, tensorflow"
-      if ($LASTEXITCODE -ne 0) { throw "importing TopFarm and its main dependencies failed in $envName" }
-      Set-Content $stamp $want  # written only after a complete, working install
+      pixi reinstall --frozen -e $envName topfarm
+      if ($LASTEXITCODE -ne 0) { throw "rebuilding the editable topfarm in $envName failed" }
+    }
+    function Test-TopFarmWindows([string]$envName) {
+      # serially, with the coverage reports and 90% gate of pytest's addopts
+      pixi run --frozen -e $envName pytest -n 0 --durations=30
+      if ($LASTEXITCODE -ne 0) { throw "Tests or coverage failed in $envName" }
     }
 
-test_topfarm_windows:
+# what every Windows job has in common
+.windows_job:
   image: registry.windenergy.dtu.dk/dockerimages/windows-pixi:ltsc2019
   before_script: *windows_before_script
-  script:
-    - Install-PixiEnv default-windows
-    - pixi run --frozen -e default-windows test314
-  needs:
-    - test_topfarm_precommit
-  variables:
-    GIT_CLEAN_FLAGS: -ffdx -e .pixi/ -e topfarm/_version.py
-  stage: # build, test, deploy defined by default [2]
-    test
-  coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
+  variables: *windows_variables
   tags:
     - docker-windows
+
+test_topfarm_windows:
+  extends: .windows_job
+  script:
+    - Install-PixiEnv py314
+    - Test-TopFarmWindows py314
+    # Alternative for a runner with sufficient CPU and RAM:
+    # - pixi run --frozen -e py314 test
+  needs:
+    - test_topfarm_precommit
+  coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
   <<: *run_tests_rules
 
 # ===== TEST TOPFARM ON WINDOWS ALL PYTHON VERSIONS =====
 test_topfarm_windows_all_py_versions:
-  image: registry.windenergy.dtu.dk/dockerimages/windows-pixi:ltsc2019
-  before_script: *windows_before_script
+  extends: .windows_job
   script:
     - Install-PixiEnv py311
-    - pixi run --frozen -e py311 test311
+    - Test-TopFarmWindows py311
+    # - pixi run --frozen -e py311 test  # Alternative for a runner with sufficient CPU and RAM
     - Install-PixiEnv py312
-    - pixi run --frozen -e py312 test312
+    - Test-TopFarmWindows py312
+    # - pixi run --frozen -e py312 test
     - Install-PixiEnv py313
-    - pixi run --frozen -e py313 test313
-  variables:
-    GIT_CLEAN_FLAGS: -ffdx -e .pixi/ -e topfarm/_version.py
-  stage: # build, test, deploy defined by default [2]
-    test
-  tags:
-    - docker-windows
+    - Test-TopFarmWindows py313
+    # - pixi run --frozen -e py313 test
   when: manual
   allow_failure: true
 
 # ===== TRIGGER TRIGGERHUB PIPELINE =====
 trigger_hub_test:
-  stage: test
   variables:
     TRIGGER_BRANCH: $CI_COMMIT_REF_NAME
   trigger:
     project: TOPFARMPrivate/triggerhub/topfarmtriggers
     strategy: depend
-  only:
-    - main
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 # ===== TEST TOPFARM DEPLOY =====
 test_topfarm_deploy:
-  image: ghcr.io/prefix-dev/pixi:latest
-  stage: # build, test, deploy defined by default [2]
-    deploy
+  extends: .linux_job
+  stage: deploy
   script:
-    - apt update && apt install -y git
+    - ensure_env default
     - rm -rf topfarm/examples/input_ts.csv # reduce upload size 75%
-    - pixi run -e default hatch build
-    - pixi run -e default hatch publish -r test -u $HATCH_INDEX_USER -a $HATCH_INDEX_AUTH
-  tags: # only runners with this tag can do the job [3]
-    - linux
-  only:
-    - main
+    - pixi run --frozen -e default hatch build
+    - pixi run --frozen -e default hatch publish -r test -u $HATCH_INDEX_USER -a $HATCH_INDEX_AUTH
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 # ===== BUILD WHEELS AND UPLOAD TO PYPI =====
 pypi_deploy:
-  image: ghcr.io/prefix-dev/pixi:latest
+  extends: .linux_job
   stage: deploy
   script:
-    - apt update && apt install -y git
-    - eval "$(pixi shell-hook -e default)"
-    - export SETUPTOOLS_SCM_PRETEND_VERSION=$(hatch version | sed 's/\.post0$//') # remove post for pypi
-    - echo $SETUPTOOLS_SCM_PRETEND_VERSION # pypi version
-    - hatch build
-    - hatch publish -u $TWINE_USERNAME -a $TWINE_PASSWORD
-  tags:
-    - linux
-  only:
-    - tags
+    - ensure_env default
+    # on a tag, hatch-vcs's post-release scheme gives the tag's version (e.g. 2.7.1)
+    - pixi run --frozen -e default hatch build
+    - pixi run --frozen -e default hatch publish -u $TWINE_USERNAME -a $TWINE_PASSWORD
+  rules:
+    - if: $CI_COMMIT_TAG
 
 # ===== TEST BUILD DOCS =====
-test_docs_build: # "pages" is a job specifically for GitLab pages [1]
-  image: ghcr.io/prefix-dev/pixi:latest
-  stage: # build, test, deploy defined by default [2]
-    deploy
-  script: # use sphinx to build docs
-    - apt update && apt install -y git
-    - pixi run -e default "cd docs; sphinx-build -j auto . build/html"
-  tags: # only runners with this tag can do the job [3]
-    - linux
+# A check that publishes nothing (pages publishes the docs), so it is in the test stage. Like test_topfarm_linux,
+# it waits only for the formatting check, not for the other tests (the Windows tests take more than an hour).
+# It is the only job of merge requests that checks and executes the documentation notebooks: the docs task runs
+# the quick checks of the notebook files, then executes the notebooks as tests, which the other test jobs deselect,
+# and builds the HTML from the executed notebooks.
+test_docs_build:
+  extends: .linux_job
+  needs:
+    - test_topfarm_precommit
+  script: # execute the notebooks and build the docs with sphinx
+    - ensure_env default
+    - pixi run --frozen -e default docs
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - when: never
@@ -179,20 +260,37 @@ test_docs_build: # "pages" is a job specifically for GitLab pages [1]
     paths:
       - docs/build/html
 
+# ===== CHECK LINKS IN DOCS =====
+# External links break or time out regardless of our changes, so this doesn't gate merges: it runs in
+# scheduled pipelines and can be started by hand in merge requests. It depends on no other job, so it runs
+# even if tests fail.
+test_docs_links:
+  extends: .linux_job
+  needs: []
+  script:
+    - ensure_env default
+    - pixi run --frozen -e default linkcheck
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: manual
+  allow_failure: true
+  artifacts:
+    when: always
+    paths:
+      - docs/build/linkcheck
+
 # ===== BUILD DOCS AND PUSH TO PUBLIC WEBSITE =====
 pages: # "pages" is a job specifically for GitLab pages [1]
-  image: ghcr.io/prefix-dev/pixi:latest
-  stage: # build, test, deploy defined by default [2]
-    deploy
-  script: # use sphinx to build docs, move to public page
-    - apt update && apt install -y git
-    - pixi run -e default "cd docs; sphinx-build -j auto . build/html"
+  extends: .linux_job
+  stage: deploy
+  script: # execute the notebooks, build the docs with sphinx, move to public page
+    - ensure_env default
+    - pixi run --frozen -e default docs
     - mv docs/build/html public/
   artifacts: # required for GitLab pages [1]
     paths:
       - public
-  only:
-    - main
-    - /^test_doc.*/
-  tags: # only runners with this tag can do the job [3]
-    - linux
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_BRANCH =~ /^test_doc/
