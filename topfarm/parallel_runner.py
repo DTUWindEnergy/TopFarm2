@@ -2,8 +2,6 @@ import numpy as np
 import multiprocessing
 import sys
 import threading
-from topfarm.tests.test_files import xy3tb
-from topfarm.easy_drivers import EasyScipyOptimizeDriver
 
 
 class ParallelRunner():
@@ -71,6 +69,8 @@ class ParallelRunner():
 # Example functions
 # ===============================================================================
 def get_topfarm_problem(id, plot=False):
+    from topfarm.tests.test_files import xy3tb
+    from topfarm.easy_drivers import EasyScipyOptimizeDriver
     # setup topfarm problem with max 3 slsqp iterations
     tf = xy3tb.get_tf(plot=plot, driver=EasyScipyOptimizeDriver(maxiter=3, disp=False))
     # Shuffle position via smartstart, XX and YY is posible starting point coordinates

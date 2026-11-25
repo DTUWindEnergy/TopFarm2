@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import textwrap
@@ -85,18 +86,16 @@ def test_results_contain_all_states(runner):
     assert returned_costs == pytest.approx(sorted(state_lst))
 
 
-def test_module_level_seq_runner_is_importable(pool_cleanup):
-    runner = ParallelRunner(processes=1)
-    pool_cleanup.append(runner.pool)
+def test_module_level_seq_runner_is_importable():
+    runner = ParallelRunner.__new__(ParallelRunner)
     runner._start_method = 'forkserver'
     runner._check_importable(_simple_seq_runner)
 
 
-def test_interactive_seq_runner_raises(pool_cleanup, monkeypatch):
+def test_interactive_seq_runner_raises(monkeypatch):
     # A function from an interactive __main__ cannot be imported by spawn/forkserver workers, so the
     # runner must raise before submitting tasks instead of waiting forever for the lost results
-    runner = ParallelRunner(processes=1)
-    pool_cleanup.append(runner.pool)
+    runner = ParallelRunner.__new__(ParallelRunner)
     runner._start_method = 'forkserver'
     monkeypatch.delattr(sys.modules['__main__'], '__file__', raising=False)
 
@@ -107,9 +106,8 @@ def test_interactive_seq_runner_raises(pool_cleanup, monkeypatch):
         runner([1.0], interactive)
 
 
-def test_interactive_seq_runner_allowed_with_fork(pool_cleanup, monkeypatch):
-    runner = ParallelRunner(processes=1)
-    pool_cleanup.append(runner.pool)
+def test_interactive_seq_runner_allowed_with_fork(monkeypatch):
+    runner = ParallelRunner.__new__(ParallelRunner)
     runner._start_method = 'fork'
     monkeypatch.delattr(sys.modules['__main__'], '__file__', raising=False)
 
@@ -134,7 +132,8 @@ def test_interactive_session_does_not_hang():
         finally:
             runner.pool.terminate()
     """)
-    proc = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, timeout=120)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('COV_', 'COVERAGE_'))}
+    proc = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, timeout=300, env=env)
     assert proc.returncode != 0
     assert "interactive session" in proc.stderr
 
