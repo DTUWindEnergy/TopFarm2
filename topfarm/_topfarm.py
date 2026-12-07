@@ -618,7 +618,7 @@ class TopFarmProblem(Problem):
         """Place turbines one at a time on the best points of ``(XX, YY)`` inside the problem's boundaries.
 
         When ``radius`` is given, each point's value is averaged over all grid points within ``radius``;
-        to cover the full rotor of candidates near the boundary, provide a grid that extends at least
+        to cover the full neighbourhood of candidates near the boundary, provide a grid that extends at least
         ``radius`` outside the boundary (e.g. from a ``radius``-buffered bounding box). Points farther
         than ``radius`` outside the boundary are filtered out before ``smart_start`` runs.
         """

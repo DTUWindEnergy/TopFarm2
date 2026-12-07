@@ -4,7 +4,7 @@ import pytest
 
 from topfarm.utils import (
     smart_start,
-    _rotor_average,
+    _neighbourhood_mean_matrix,
     SmoothMax,
     SmoothMin,
     StrictMax,
@@ -135,7 +135,7 @@ def tests_smart_start_no_feasible():
 
 
 @pytest.mark.parametrize('spacing,radius', [(10, 40), (0.1, 0.5), (7.3, 3 * 7.3)])
-def test_rotor_average_matches_brute_force(spacing, radius):
+def test_neighbourhood_mean_matches_brute_force(spacing, radius):
     XX, YY = np.meshgrid(np.arange(0, 30 * spacing, spacing), np.arange(0, 20 * spacing, spacing))
     x, y = XX.ravel(), YY.ravel()
     z = np.random.default_rng(1).standard_normal((x.size, 2))
@@ -143,7 +143,7 @@ def test_rotor_average_matches_brute_force(spacing, radius):
     # grid) included, up to rounding of the distances
     within = np.hypot(x - x[:, None], y - y[:, None]) <= radius * (1 + 1e-9)
     ref = np.array([z[ind].mean(0) for ind in within])
-    npt.assert_allclose(_rotor_average(x, y, radius) @ z, ref, rtol=1e-12, atol=1e-12)
+    npt.assert_allclose(_neighbourhood_mean_matrix(x, y, radius) @ z, ref, rtol=1e-12, atol=1e-12)
 
 
 def test_smart_start_radius_with_array_ZZ():
@@ -172,15 +172,15 @@ def test_smart_start_radius_with_types():
 
 
 def test_smart_start_radius_counts_points_where_no_turbine_can_go():
-    """The average over the rotor includes the points that aren't candidates: a turbine at the edge of the
-    candidates has part of its rotor over them"""
+    """The average within radius includes the points that aren't candidates: a turbine at the edge of the
+    candidates has part of its neighbourhood over them"""
     XX, YY = np.meshgrid(np.arange(0, 10.01, 0.5), np.arange(0, 10.01, 0.5))
     # values rise towards x = 3, except a poor strip at x < 2.5, where no turbine may stand
     ZZ = np.where(XX < 2.5, -10, -np.abs(XX - 3))
     candidates = XX >= 2.5
     # without averaging, the best point is x = 3
     assert smart_start(XX, YY, ZZ, 1, 1, seed=0, candidates=candidates)[0][0] == 3
-    # averaged over a radius of 1, x = 3 has the strip under its rotor, so a point further right is chosen
+    # averaged over a radius of 1, x = 3 has the strip within its radius, so a point further right is chosen
     xs, _ = smart_start(XX, YY, ZZ, 1, 1, radius=1, seed=0, candidates=candidates)
     assert xs[0] > 3
     # averaged over the candidates only, the strip would be invisible, and the edge next to it would even look
@@ -190,7 +190,7 @@ def test_smart_start_radius_counts_points_where_no_turbine_can_go():
 
 
 def test_problem_smart_start_filters_beyond_radius_outside_boundary():
-    """TopFarmProblem.smart_start keeps points up to radius outside the boundary for rotor averaging
+    """TopFarmProblem.smart_start keeps points up to radius outside the boundary for the averaging within radius
     and drops points farther outside"""
     from topfarm.cost_models.dummy import DummyCost
 
@@ -218,7 +218,7 @@ def test_problem_smart_start_filters_beyond_radius_outside_boundary():
     assert np.hypot(tf['x'][0], tf['y'][0]) <= 1.0
 
 
-# The 10 m grid case asserts a wake-free layout, which the averaging over the rotor (radius=40) finds for
+# The 10 m grid case asserts a wake-free layout, which the averaging within radius=40 finds for
 # most seeds but not all (22 of 30 seeds 0-29), so it depends on its seed
 @pytest.mark.parametrize('seed,radius,resolution,tol', [(0, 500, 10, 5),
                                                         (0, 2000, 100, 3)])

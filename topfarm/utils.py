@@ -17,9 +17,9 @@ import pandas as pd
 import numbers
 
 
-def _rotor_average(x, y, radius):
-    """Sparse matrix that averages values at the points (x, y) over all points within radius of each point,
-    the point itself included"""
+def _neighbourhood_mean_matrix(x, y, radius):
+    """Sparse matrix that replaces each value at the points (x, y) with the mean over all points within
+    horizontal distance radius of it, the point itself included"""
     n = len(x)
     # the slack keeps points at exactly radius (e.g. on a grid) whose distance rounds to slightly more
     i, j = cKDTree(np.column_stack([x, y])).query_pairs(radius * (1 + 1e-9), output_type='ndarray').T
@@ -49,12 +49,13 @@ def smart_start(XX, YY, ZZ, N_WT, min_space, radius=None, random_pct=0, plot=Fal
     min_space: float
         minimum space between turbines
     radius : float or None
-        if given, the value of each point is averaged over all points within radius (e.g. the rotor radius)
-        before each turbine is placed, including points where no turbine can be placed (near placed
-        turbines or outside the candidates), since the average describes the flow over the rotor.
+        if given, the map is smoothed before each turbine is placed: the value of each point is replaced
+        by the mean over all points within horizontal distance radius (e.g. the rotor radius, so that a
+        turbine isn't placed on a narrow peak of the map), including points where no turbine can be placed
+        (near placed turbines or outside the candidates), since they are part of each point's surroundings.
         When using ``candidates`` (or ``TopFarmProblem.smart_start``), provide a grid extending at least
         ``radius`` outside the boundary (e.g. from a ``radius``-buffered bounding box) so boundary
-        candidates have their full rotor covered
+        candidates have their full neighbourhood within the grid
     random_pct : float
         select by random position of the <random_pct> best points
     plot : boolean
@@ -87,11 +88,11 @@ def smart_start(XX, YY, ZZ, N_WT, min_space, radius=None, random_pct=0, plot=Fal
     if candidates is not None:
         feasible &= np.asarray(candidates, dtype=bool).ravel()[:, na]
     n_candidates = int(feasible.any(1).sum())
-    average = None if radius is None else _rotor_average(x, y, radius)
+    smoothing = None if radius is None else _neighbourhood_mean_matrix(x, y, radius)
     if not callable(ZZ):
         z_all = np.asarray(ZZ, dtype=float).reshape(len(type_lst), x.size).T
-        if average is not None:
-            z_all = average @ z_all
+        if smoothing is not None:
+            z_all = smoothing @ z_all
 
     xs, ys, type_i = [], [], []
     if seed is None:
@@ -113,13 +114,13 @@ def smart_start(XX, YY, ZZ, N_WT, min_space, radius=None, random_pct=0, plot=Fal
             z = np.zeros((rows.size, len(type_lst)))
         else:
             # the average over radius needs the values at all points, the plain pick only those of free points
-            points = rows if average is None else np.arange(x.size)
+            points = rows if smoothing is None else np.arange(x.size)
             if types:
                 z = np.column_stack([ZZ(x[points], y[points], xs, ys, t, type_i) for t in type_lst])
             else:
                 z = np.reshape(ZZ(x[points], y[points], xs, ys), (-1, 1))
-            if average is not None:
-                z = (average @ z)[rows]
+            if smoothing is not None:
+                z = (smoothing @ z)[rows]
         z = np.where(feasible[rows], z, -np.inf)
 
         # pick one of the <random_pct> best feasible points (and types)
