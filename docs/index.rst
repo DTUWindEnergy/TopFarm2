@@ -66,7 +66,7 @@ How can I contribute to TOPFARM?
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 We encourage contributions from different developers. You can contribute by
-submitting an issue using TOPFARM's `Issue Tracker <https://gitlab.windenergy.dtu.dk/TOPFARM/TopFarm2/issues>`_
+submitting an issue using TOPFARM's `Issue Tracker <https://gitlab.windenergy.dtu.dk/TOPFARM/TopFarm2/-/work_items>`_
 or by volunteering to resolve an issue already in the queue.
 
 Citation
