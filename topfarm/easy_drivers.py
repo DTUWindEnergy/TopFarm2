@@ -45,7 +45,11 @@ class EasyScipyOptimizeDriver(ScipyOptimizeDriver, EasyDriverBase):
         disp : bool
             Set to False to prevent printing of Scipy convergence messages
         auto_scale : bool
-            Set to true to set ref0 and ref1 to boundaries of the desig variables for the drivers which support it (SLSQP, ).
+            SLSQP only: if True, scale each design variable that has bounds to [0, 1] (OpenMDAO ref0 and ref
+            set to its lower and upper bound). An XYBoundaryConstraint sets the bounds of x and y.
+            If False, SLSQP works on the unscaled design variables. COBYLA scales bounded design variables
+            in any case. For other scaling, call ``problem.model.set_design_var_options(name, ref0=..., ref=...)``
+            after creating the TopFarmProblem.
         """
         ScipyOptimizeDriver.__init__(self)
         self.auto_scale = auto_scale

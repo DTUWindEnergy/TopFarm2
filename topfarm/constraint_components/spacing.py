@@ -20,6 +20,12 @@ class SpacingConstraint(Constraint):
         aggregation_function : topfarm.utils.AggregationFunction or None
             if None: compute returns all wt-wt spacings (n_wt x (n_wt-1))/2
             if AggregationFunction: compute returns an aggregated (minimum) spacing
+
+        Notes
+        -----
+        The OpenMDAO constraint is 'wtSeparationSquared' >= min_spacing**2, in m**2 and unscaled. For gradient-based
+        drivers, it can be scaled after the TopFarmProblem is created, e.g.
+        ``problem.model.set_constraint_options('wtSeparationSquared', ref=min_spacing**2)``.
         """
         self.min_spacing = min_spacing
         self.aggregation_function = aggregation_function
@@ -237,6 +243,12 @@ class SpacingTypeConstraint(SpacingConstraint):
         aggregation_function : topfarm.utils.AggregationFunction or None
             if None: compute returns all wt-wt spacings (n_wt *(n_wt-1))/2
             if AggregationFunction: compute returns an aggregated (minimum) spacing
+
+        Notes
+        -----
+        The OpenMDAO constraint is 'wtRelativeSeparationSquared' >= 0, in m**2 and unscaled. For gradient-based
+        drivers, it can be scaled after the TopFarmProblem is created, e.g.
+        ``problem.model.set_constraint_options('wtRelativeSeparationSquared', ref=max(min_spacing)**2)``.
         """
         super().__init__(min_spacing=min_spacing, units=units, aggregation_function=aggregation_function,
                          full_aggregation=full_aggregation, name=name)

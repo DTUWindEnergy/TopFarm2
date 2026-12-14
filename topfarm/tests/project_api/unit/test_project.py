@@ -97,6 +97,21 @@ def test_aep_load_keeps_the_load_limits():
     npt.assert_allclose(TopFarmProject(config).optimize().state["x"], [200.0, 600.0, 850.0], atol=1e-3)
 
 
+def test_aep_load_gradient_reaches_every_input_key():
+    def aep_load(x, y):
+        return float(np.sum(x**2 + 3 * y)), x / 1000
+
+    def gradient(x, y):  # one (d_aep, d_loads) pair per input key
+        return [(2 * x, np.eye(len(x)) / 1000), (np.full(len(y), 3.0), np.zeros((len(x), len(y))))]
+
+    config = load_preset("quadratic_basic")
+    config.update(objective="aep_load", model={"aep_load_function": aep_load, "aep_load_gradient": gradient,
+                                               "max_loads": [1.0, 1.0, 1.0]})
+    gradients = TopFarmProject(config).evaluate_gradients()
+    npt.assert_allclose(gradients["x"], 2 * np.array(config["design_variables"]["x"]["initial"]))
+    npt.assert_allclose(gradients["y"], [3.0, 3.0, 3.0])
+
+
 def test_epsilon_constraint_on_a_maximized_term_is_a_floor():
     config = load_preset("npv_layout_finance")
     config["objective"] = {"method": "epsilon_constraint",

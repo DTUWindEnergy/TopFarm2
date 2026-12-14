@@ -37,7 +37,12 @@ class XYBoundaryConstraint(Constraint):
             - 'multi_polygon': Mulitple polygon boundaries incl. exclusion zones (may be non convex).\n
             - 'turbine_specific': Set of multiple polygon boundaries that depend on the wind turbine type. \n
 
-
+        Notes
+        -----
+        The OpenMDAO constraint is 'boundaryDistances' >= 0: distances to the boundary, in m (positive inside)
+        and unscaled. For gradient-based drivers, it can be scaled after the TopFarmProblem is created, e.g.
+        ``problem.model.set_constraint_options('boundaryDistances', ref=1000)``.
+        The constraint also sets the bounds of the x and y design variables to the boundary's extent.
         """
         if boundary_type == 'multi_polygon':
             self.zones = boundary

@@ -132,7 +132,11 @@ class TopFarmProblem(Problem):
             ``EasyScipyOptimizeDriver`` class in ``topfarm.easy_drivers``.
         constraints : list of Constraint-objects or tuples
             Constraint-objects are e.g. XYBoundaryConstraint, SpacingConstraint
-            Tuples have the form (variable to constrain, {dict with options passed to the the OpenMDAO method add_constraint})
+            Tuples have the form (variable to constrain, {dict with options passed to the the OpenMDAO method add_constraint}),
+            so they can carry scaling for drivers that use it, e.g. ('loads', {'upper': max_loads, 'ref': max_loads}).
+            Constraint-objects are not scaled; to scale one, call
+            ``problem.model.set_constraint_options(name, ref=...)`` after creating the problem, where name is the
+            constraint's OpenMDAO name (e.g. 'wtSeparationSquared', 'boundaryDistances', see the constraint classes).
         penalty_comp : ExplicitComponent, optional
             Component that converts constraints into penalty both for drivers that do and do not support constraints.
             Constraints are automatically converted to penalty for drivers that do not support constraints and the default magnitude of the
@@ -151,8 +155,9 @@ class TopFarmProblem(Problem):
             - "0": Start from scratch (initial position)\n
             - "4": Start from case number 4\n
         expected_cost : int, float or None, optional
-            Used to scale the cost, default is 1. This has influence on some drivers, e.g.
-            SLSQP where it affects the step size\n
+            Used to scale the cost, default is 1: the driver sees final_cost / abs(expected_cost).
+            This has influence on some drivers, e.g. SLSQP, where it affects the step size and the
+            meaning of the tolerance; aim for a scaled cost of order one\n
             If None, the value is found by evaluating the cost function
         ext_vars : dict or list of key-initial_value tuple
             Used for nested problems to propagate variables from parent problem\n

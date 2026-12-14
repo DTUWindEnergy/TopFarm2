@@ -76,7 +76,9 @@ class ObjectiveComponent(ExplicitComponent):
             self.declare_partials('final_cost', 'constraint_violation', val=0, method='fd')
         for c in self.constraints:
             if not isinstance(c, ConstraintViolationComponent):
-                self.add_input(c[0], val=c[1][next(iter(c[1]))])
+                # size the input like its bound, whatever the order of the keys (e.g. a scalar 'ref' before an array 'upper')
+                bound_key = next((k for k in ('upper', 'lower') if k in c[1]), next(iter(c[1])))
+                self.add_input(c[0], val=c[1][bound_key])
         self.add_input('cost', val=0)
         self.add_output('final_cost', val=0)
         self.declare_partials('final_cost', 'cost', val=1)

@@ -230,8 +230,8 @@ check that presets give exactly what the same problem built by hand gives.
 - Weighted-sum terms take an optional `scale`. `normalize` fills each missing one with the term's
   size at the initial layout, once, when the project is built, and stores it in `project.config`;
   so saved runs, warm starts and study cases divide by the same scales and stay comparable.
-- `aep_load_gradient` must be for a single input key, because the legacy component passes it on
-  for its first input only; the `loads` output takes the shape of `max_loads`.
+- `aep_load_gradient` returns one `(d_aep, d_loads)` pair per input key, in `input_keys` order
+  (a single key may return the pair alone); the `loads` output takes the shape of `max_loads`.
 - `aep_load` works only as a single objective, because its load limits are a post-constraint
   that a multi-objective group cannot pass on. A matrix of `max_loads` needs an optimizer with
   real constraints: the penalty of GA, DOE and random search cannot compare one.

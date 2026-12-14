@@ -43,7 +43,8 @@ def plot_bathymetry_circle(f, RADIUS=1300.1):
 def get_bathymetry_func_rect(g, x_min, x_max, y_min, y_max):
     x = np.linspace(x_min - 1000, x_max + 1000, 100)
     y = np.linspace(y_min - 1000, y_max + 1000, 100)
-    return RegularGridInterpolator((x, y), g)
+    # g is indexed [y, x] (np.meshgrid's default, as plot_bathymetry_rect shows it); the interpolator expects [x, y]
+    return RegularGridInterpolator((x, y), g.T)
 
 
 def plot_bathymetry_rect(g, x_min, x_max, y_min, y_max):

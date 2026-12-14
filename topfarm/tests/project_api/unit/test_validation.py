@@ -280,9 +280,9 @@ def test_a_multi_farm_boundary_does_not_count_as_sampling_bounds():
     assert error_paths(bounded(config)) == []
 
 
-def test_aep_load_gradient_needs_exactly_one_input_key():
+def test_aep_load_gradient_takes_any_number_of_input_keys():
     model = {"aep_load_function": abs, "max_loads": [1.0], "aep_load_gradient": abs}
-    assert error_paths(quadratic(objective="aep_load", model=model)) == ["model.aep_load_gradient"]
+    assert error_paths(quadratic(objective="aep_load", model=model)) == []
     assert error_paths(quadratic(objective="aep_load", model={**model, "input_keys": ["x"]})) == []
 
 

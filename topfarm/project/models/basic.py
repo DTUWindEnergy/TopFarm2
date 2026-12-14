@@ -25,8 +25,8 @@ AEP_LOAD_FIELDS = (
     Field("aep_load_function", "callable", "f(x, y, ...) -> (aep, loads), called with the input_keys.",
           required=True),
     Field("max_loads", "list", "Upper limit for each value in loads.", required=True),
-    Field("aep_load_gradient", "callable", "Optional: returns (d_aep, d_loads) with respect to the one "
-          "variable in input_keys."),
+    Field("aep_load_gradient", "callable", "Optional: returns (d_aep, d_loads) with respect to the input key; "
+          "with several input keys, one (d_aep, d_loads) pair per key, in input_keys order."),
     INPUT_KEYS,
 )
 
@@ -67,13 +67,7 @@ def check_custom(model, design):
 
 
 def check_aep_load(model, design):
-    issues = _check_input_keys(model, design)
-    keys = model["input_keys"] or list(design)
-    if model["aep_load_gradient"] is not None and len(keys) != 1:
-        # AEPMaxLoadCostModelComponent passes the gradient on for its first input key only.
-        issues.append(Issue("model.aep_load_gradient", f"works with one input key, but there are {len(keys)}.",
-                            "Set model.input_keys to the one variable the gradient is for, or remove it."))
-    return issues
+    return _check_input_keys(model, design)
 
 
 def custom_direction(model):

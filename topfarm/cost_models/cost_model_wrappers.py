@@ -280,7 +280,9 @@ class AEPMaxLoadCostModelComponent(CostModelComponent):
         aep_load_function : function handle
             Function to evaluate cost
         aep_load_gradient : function handle, optional
-            Function to evaluate gradient of the cost function
+            Function to evaluate gradient of the cost function. It is called with the inputs as keyword
+            arguments and returns (d_aep, d_load), the derivatives of AEP and loads with respect to the input key.
+            With several input keys, it returns one (d_aep, d_load) tuple or list per input key, in input_keys order
         output_keys : list
             Name of output key, default is AEP and loads
         step : dict of {str : float}
@@ -288,6 +290,11 @@ class AEPMaxLoadCostModelComponent(CostModelComponent):
         maximize : boolean
             If True: objective is maximised during optimization\n
             If False: Objective is minimized during optimization
+
+        Notes
+        -----
+        The OpenMDAO constraint is 'loads' <= max_loads, unscaled. For gradient-based drivers, it can be scaled
+        after the TopFarmProblem is created, e.g. ``problem.model.set_constraint_options('loads', ref=max_loads)``.
         """
 
         if output_keys is None:
@@ -302,8 +309,18 @@ class AEPMaxLoadCostModelComponent(CostModelComponent):
 
         if aep_load_gradient:
             def gradient_function(**kwargs):
-                d_aep, d_load = aep_load_gradient(**kwargs)
-                return [[d_aep, d_load]]
+                gradient = aep_load_gradient(**kwargs)
+                keys = self.input_keys_only
+                if len(keys) == 1:
+                    d_aep, d_load = gradient
+                    return [[d_aep, d_load]]
+                pairs = list(gradient)
+                if len(pairs) != len(keys) or not all(isinstance(p, (tuple, list)) and len(p) == 2 for p in pairs):
+                    raise ValueError(
+                        f"aep_load_gradient must return one (d_aep, d_load) tuple or list per input key "
+                        f"({', '.join(keys)}), in input_keys order, but it returned {len(pairs)} items "
+                        f"of types {', '.join(type(p).__name__ for p in pairs)}.")
+                return [list(p) for p in pairs]
         else:
             gradient_function = None
 

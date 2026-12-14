@@ -13,6 +13,12 @@ class CapacityConstraint(Constraint):
             Maximum wind farm installed capacity [MW]
         rated_power_array : list
             Rated power list corresponding to turbine type order [kW]
+
+        Notes
+        -----
+        The OpenMDAO constraint is 'totalcapacity' <= max_capacity, in MW and unscaled. For gradient-based
+        drivers, it can be scaled after the TopFarmProblem is created, e.g.
+        ``problem.model.set_constraint_options('totalcapacity', ref=max_capacity)``.
         """
         if rated_power_array is None:
             rated_power_array = [3000]

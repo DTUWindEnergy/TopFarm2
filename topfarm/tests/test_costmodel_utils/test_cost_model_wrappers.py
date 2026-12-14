@@ -156,6 +156,23 @@ def test_AEPMaxLoadCostModelComponent_as_penalty_multi_wt():
         assert tf.evaluate({'x': x, 'y': y})[0] == CONSTRAINT_PENALTY + 1
 
 
+def test_constraint_tuple_with_scalar_ref_before_array_bound_as_penalty():
+    # the penalty input must take the shape of the bound, not of the first key in the dict
+    tf = xy3tb.get_tf(
+        design_vars={'x': ([0, 1]), 'y': ([0, 0])},
+        cost_comp=CostModelComponent(
+            input_keys='xy', n_wt=2,
+            output_keys=["AEP", ('loads', [3, 3])],
+            cost_function=lambda x, y: [np.sin(np.hypot(x, y)).sum(), np.hypot(x, y)],
+            objective=True, maximize=True),
+        constraints=[('loads', {'ref': 3., 'upper': np.array([3, 3])})],
+        driver=EasySimpleGADriver(),
+        plot_comp=None)
+
+    assert tf.evaluate({'x': [np.pi / 2, -np.pi / 2]})[0] == pytest.approx(-2)
+    assert tf.evaluate({'x': [4, 0], 'y': [0, 0]})[0] == CONSTRAINT_PENALTY + 1
+
+
 def test_AEPMaxLoadCostModelComponent_constraint():
 
     tf = TopFarmProblem(
@@ -172,3 +189,55 @@ def test_AEPMaxLoadCostModelComponent_constraint():
     cost, state, recorder = tf.optimize()
     npt.assert_allclose(state['x'], 3)  # constrained by max_loads
     npt.assert_allclose(state['y'], 2.5)  # constrained by design var lim
+
+
+@pytest.mark.parametrize('input_keys', [['x'], ['x', 'y']])
+def test_AEPMaxLoadCostModelComponent_gradient(input_keys):
+    x0, y0 = np.array([.3, 1.2, -.7]), np.array([.5, -.4, .9])
+
+    def aep_load(x, y=y0):
+        return np.sum(np.sin(x) * np.cos(y)), np.array([x**2 * y, x + y**3])
+
+    def aep_load_gradient(x, y=y0):
+        # loads has two rows of n_wt values, so its derivatives have 2 * n_wt rows
+        d_x = np.cos(x) * np.cos(y), np.vstack([np.diag(2 * x * y), np.eye(len(x))])
+        d_y = -np.sin(x) * np.sin(y), np.vstack([np.diag(x**2), np.diag(3 * y**2)])
+        # one (d_aep, d_load) pair per input key; a single key may return the pair alone
+        return [d_x, d_y] if len(input_keys) > 1 else d_x
+
+    cost_comp = AEPMaxLoadCostModelComponent(
+        input_keys=input_keys, n_wt=3, aep_load_function=aep_load, aep_load_gradient=aep_load_gradient,
+        max_loads=np.full((2, 3), 10.), output_keys=['AEP', ('loads', np.zeros((2, 3)))])
+    tf = TopFarmProblem({k: {'x': x0, 'y': y0}[k] for k in input_keys}, cost_comp=cost_comp,
+                        driver=EasyScipyOptimizeDriver(disp=False), plot_comp=NoPlot())
+    tf.evaluate()
+    check = tf.check_partials(includes=[cost_comp.pathname], method='fd', form='central', step=1e-6,
+                              out_stream=None)[cost_comp.pathname]
+    checked = set()
+    for (of, wrt), data in check.items():
+        if of in ('cost', 'AEP', 'loads') and wrt in input_keys:
+            npt.assert_allclose(data['J_fwd'], data['J_fd'], atol=1e-6)
+            assert np.any(data['J_fwd'] != 0)
+            checked.add((of, wrt))
+    assert checked == {(of, wrt) for of in ('cost', 'AEP', 'loads') for wrt in input_keys}
+
+
+@pytest.mark.parametrize('n_wt', [2, 3])
+def test_AEPMaxLoadCostModelComponent_gradient_needs_a_pair_per_input_key(n_wt):
+    # with two turbines, a single (d_aep, d_load) pair could unpack as two pairs, so it is checked explicitly
+    x0, y0 = np.arange(n_wt, dtype=float), np.ones(n_wt)
+
+    def aep_load(x, y):
+        return np.sum(x * y), x
+
+    def single_pair(x, y):
+        return y, np.eye(n_wt)
+
+    cost_comp = AEPMaxLoadCostModelComponent(
+        input_keys=['x', 'y'], n_wt=n_wt, aep_load_function=aep_load, aep_load_gradient=single_pair,
+        max_loads=np.full(n_wt, 10.), output_keys=['AEP', ('loads', np.zeros(n_wt))])
+    tf = TopFarmProblem({'x': x0, 'y': y0}, cost_comp=cost_comp,
+                        driver=EasyScipyOptimizeDriver(disp=False), plot_comp=NoPlot())
+    tf.evaluate()
+    with pytest.raises(ValueError, match=r'one \(d_aep, d_load\) tuple or list per input key \(x, y\)'):
+        tf.compute_totals(['cost'], wrt=['x', 'y'])
