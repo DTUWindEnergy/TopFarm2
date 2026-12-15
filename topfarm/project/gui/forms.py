@@ -89,10 +89,10 @@ def field_widget(field, value, on_change):
     """The widget for one Field, showing value; on_change gets the new value, None for 'not set'."""
     label = f"{field.name} (required)" if field.required else field.name
     if field.kind in PYTHON_ONLY:
-        return pn.widgets.TextInput(name=label, value=to_text(value), placeholder="Python object: set it in code",
+        return pn.widgets.TextInput(label=label, value=to_text(value), placeholder="Python object: set it in code",
                                     disabled=True, sizing_mode="stretch_width")
     if field.kind == "boolean":
-        widget = pn.widgets.Checkbox(name=field.name, value=bool(field.default if value is None else value))
+        widget = pn.widgets.Checkbox(label=field.name, value=bool(field.default if value is None else value))
         widget.param.watch(lambda event: on_change(event.new), "value")
         return widget
     if field.kind in ("choice", "name_or_object"):
@@ -100,7 +100,7 @@ def field_widget(field, value, on_change):
         options = {unset: "", **{str(choice): choice for choice in field.choices}}
         if isinstance(value, str) and value not in field.choices:
             options[value] = value  # keep an unknown name visible; validation says what is wrong
-        widget = pn.widgets.Select(name=label, options=options, value=value if isinstance(value, str) else "",
+        widget = pn.widgets.Select(label=label, options=options, value=value if isinstance(value, str) else "",
                                    sizing_mode="stretch_width")
         widget.param.watch(lambda event: on_change(event.new or None), "value")
         return widget
@@ -109,7 +109,7 @@ def field_widget(field, value, on_change):
     else:
         placeholder = "required" if field.required else "not set"
     widget_class = pn.widgets.TextAreaInput if field.kind in MULTI_LINE else pn.widgets.TextInput
-    widget = widget_class(name=label, value=to_text(value), placeholder=placeholder, sizing_mode="stretch_width")
+    widget = widget_class(label=label, value=to_text(value), placeholder=placeholder, sizing_mode="stretch_width")
     widget.param.watch(lambda event: on_change(parse(event.new)), "value_input")
     return widget
 
@@ -155,7 +155,7 @@ class Form:
 
     def button(self, name, action, **options):
         """A button that changes the section's structure, then rebuilds it."""
-        button = self.editor(pn.widgets.Button(name=name, **options))
+        button = self.editor(pn.widgets.Button(label=name, **options))
 
         def clicked(event):
             action()

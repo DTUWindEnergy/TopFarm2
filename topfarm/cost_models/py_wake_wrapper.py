@@ -1,11 +1,10 @@
-from py_wake.examples.data.iea37._iea37 import IEA37_WindTurbines, IEA37Site
 from topfarm._topfarm import TopFarmProblem
 from topfarm.constraint_components.boundary import CircleBoundaryConstraint
 from topfarm.plotting import XYPlotComp
 from topfarm.cost_models.cost_model_wrappers import AEPCostModelComponent
 from topfarm.easy_drivers import EasyRandomSearchDriver
 from topfarm.drivers.random_search_driver import RandomizeTurbinePosition_Circle
-from py_wake.deficit_models.gaussian import IEA37SimpleBastankhahGaussian
+from py_wake.literature.iea37_case_study1 import IEA37CaseStudy1
 import topfarm
 import numpy as np
 from py_wake.flow_map import Points
@@ -209,11 +208,9 @@ class PyWakeAEPCostModelComponentAdditionalTurbines(PyWakeAEPCostModelComponent)
 def main():
     if __name__ == '__main__':
         n_wt = 16
-        site = IEA37Site(n_wt)
-        windTurbines = IEA37_WindTurbines()
-        windFarmModel = IEA37SimpleBastankhahGaussian(site, windTurbines)
+        windFarmModel = IEA37CaseStudy1(n_wt)
         tf = TopFarmProblem(
-            design_vars=dict(zip('xy', site.initial_position.T)),
+            design_vars=dict(zip('xy', windFarmModel.site.initial_position.T)),
             cost_comp=PyWakeAEPCostModelComponent(windFarmModel, n_wt),
             driver=EasyRandomSearchDriver(randomize_func=RandomizeTurbinePosition_Circle(), max_iter=5),
             constraints=[CircleBoundaryConstraint([0, 0], 1300.1)],

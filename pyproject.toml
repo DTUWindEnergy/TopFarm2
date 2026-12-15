@@ -66,7 +66,8 @@ pymoo = "*"
 # LSDO Lab's modopt is not on PyPI (the PyPI package "modopt" is an unrelated project), so it comes
 # from its GitHub release. Without the open_source_optimizers extra: external_drivers.ipynb uses
 # modopt's SLSQP, which wraps SciPy, and the extra's pyslsqp has no wheels for Python >= 3.13 and
-# needs a Fortran compiler.
+# needs a Fortran compiler. On a bump, check whether topfarm/_modopt_compat.py can go
+# (https://github.com/LSDOlab/modopt/issues/11).
 modopt = { git = "https://github.com/lsdolab/modopt.git", tag = "v0.4.0" }
 
 [build-system]

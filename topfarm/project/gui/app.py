@@ -55,18 +55,18 @@ class TopFarmApp:
         self.form, self.section, self.drawn, self.locked = None, SECTIONS[0], None, False
 
         self.project_name = pn.pane.HTML("")
-        self.presets = pn.widgets.MenuButton(name="Load from preset", items=list(PRESETS))
+        self.presets = pn.widgets.MenuButton(label="Load from preset", items=list(PRESETS))
         self.presets.on_click(lambda event: self.set_config(load_preset(event.new), event.new))
         self.loader = pn.widgets.FileInput(accept=".json", stylesheets=[LOAD_CSS])
         self.loader.param.watch(self.load_project, "value")
         self.saver = pn.widgets.FileDownload(callback=self.project_file, label="Save to file", stylesheets=[SAVE_CSS])
-        self.run_button = pn.widgets.Button(name="Run", button_type="primary", styles={"margin-left": "auto"},
+        self.run_button = pn.widgets.Button(label="Run", color="primary", styles={"margin-left": "auto"},
                                             description="Optimize the setup. Progress shows in the Run tab.")
         self.run_button.on_click(self.idle(self.run_clicked))
-        self.cancel_button = pn.widgets.Button(name="Cancel", disabled=True,
+        self.cancel_button = pn.widgets.Button(label="Cancel", disabled=True,
                                                description="Stop the run, evaluation or study that is running.")
         self.cancel_button.on_click(lambda event: self.job.cancel())
-        self.hints = pn.widgets.Checkbox(name="Show hints", value=True)
+        self.hints = pn.widgets.Checkbox(label="Show hints", value=True)
         self.hints.param.watch(self.show_hints, "value")
         self.message = text_pane("")
         logo = pn.pane.HTML(f"<img src='data:image/svg+xml;base64,{LOGO}' alt='TopFarm' style='height:40px'>",
@@ -79,17 +79,17 @@ class TopFarmApp:
                             align_items="center", sizing_mode="stretch_width",
                             styles={"border-bottom": "1px solid #d3dae1", "background": "white", "padding": "2px"})
 
-        self.nav = {section: pn.widgets.Button(name=SECTION_FORMS[section][0], description=SECTION_HINTS[section],
+        self.nav = {section: pn.widgets.Button(label=SECTION_FORMS[section][0], description=SECTION_HINTS[section],
                                                sizing_mode="stretch_width") for section in SECTIONS}
         for section, button in self.nav.items():
             button.on_click(lambda event, section=section: self.show_section(section))
         self.form_area = column("", main=True, min_width=360)  # show_section puts the section's title and form in
         self.checks = pn.Column(sizing_mode="stretch_width")
         self.preview, self.preview_note = plot_pane(), text_pane("", HELP_STYLE)
-        self.evaluate_button = pn.widgets.Button(name="Evaluate start layout",
+        self.evaluate_button = pn.widgets.Button(label="Evaluate start layout",
                                                  description="Compute the start layout's objective without optimizing.")
         self.evaluate_button.on_click(self.idle(self.evaluate))
-        self.smart_button = pn.widgets.Button(name="Smart start", description="Move the start layout to the best "
+        self.smart_button = pn.widgets.Button(label="Smart start", description="Move the start layout to the best "
                                               "spots of a wake-aware AEP map inside the boundary.")
         self.smart_button.on_click(self.idle(self.smart_start))
         self.evaluation = text_pane("")
@@ -147,8 +147,8 @@ class TopFarmApp:
                 label += f" ({count} error{'s' if count > 1 else ''})"
             elif found:
                 label += f" ({len(found)} warning{'s' if len(found) > 1 else ''})"
-            button.name = label
-            button.button_type = "primary" if section == self.section else "default"
+            button.label = label
+            button.color = "primary" if section == self.section else "default"
         self.draw_preview()
         if self.evaluated_config is not None and to_text(self.config) != self.evaluated_config:
             self.evaluation.object, self.evaluated_config = "", None
@@ -162,7 +162,7 @@ class TopFarmApp:
             return
         cards = []
         for issue in self.issues:
-            go = pn.widgets.Button(name=issue.path or "config")
+            go = pn.widgets.Button(label=issue.path or "config")
             go.on_click(lambda event, path=issue.path: self.go_to(path))
             cards.append(pn.Column(go, text_pane(issue_text(issue)), styles=LEVEL_STYLES[issue.level],
                                    sizing_mode="stretch_width"))
@@ -196,7 +196,7 @@ class TopFarmApp:
         self.run_button.disabled = self.evaluate_button.disabled = self.smart_button.disabled = not can_run
         self.study_tab.run_button.disabled = not can_run
         self.cancel_button.disabled = not self.job.running
-        self.cancel_button.button_type = "danger" if self.job.running else "default"
+        self.cancel_button.color = "danger" if self.job.running else "default"
 
     def show_hints(self, event):
         for widget, text in self.hinted:

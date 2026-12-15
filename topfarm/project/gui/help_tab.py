@@ -58,13 +58,13 @@ class HelpTab:
                                                    options=list(SEARCH), search_strategy="includes", restrict=True,
                                                    case_sensitive=False, min_characters=2, sizing_mode="stretch_width")
         self.search.param.watch(lambda event: self.searched(SEARCH.get(event.new)), "value")
-        self.last_run_button = pn.widgets.Button(name="Show the last run", sizing_mode="stretch_width",
+        self.last_run_button = pn.widgets.Button(label="Show the last run", sizing_mode="stretch_width",
                                                  description="The last run's setup with every default, and its values.")
         self.last_run_button.on_click(lambda event: self.show_last_run())
-        self.problem_button = pn.widgets.Button(name="Show the TopFarmProblem", sizing_mode="stretch_width",
+        self.problem_button = pn.widgets.Button(label="Show the TopFarmProblem", sizing_mode="stretch_width",
                                                 description="Build the setup and list the parts of its TopFarmProblem.")
         self.problem_button.on_click(app.idle(lambda event: self.show_problem()))
-        self.script_button = pn.widgets.Button(name="Show as Python", sizing_mode="stretch_width",
+        self.script_button = pn.widgets.Button(label="Show as Python", sizing_mode="stretch_width",
                                                description="The setup as a script to copy into a .py file or notebook.")
         self.script_button.on_click(lambda event: self.show_script())
         self.output = pn.Column(sizing_mode="stretch_width")

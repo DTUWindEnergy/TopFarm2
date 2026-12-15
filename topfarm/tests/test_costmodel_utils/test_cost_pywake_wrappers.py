@@ -12,7 +12,7 @@ from topfarm.easy_drivers import EasyScipyOptimizeDriver
 from topfarm.plotting import NoPlot
 from topfarm.tests import npt
 
-from py_wake.deficit_models.gaussian import BastankhahGaussian
+from py_wake.literature.gaussian_models import Bastankhah_PorteAgel_2014
 from py_wake.utils.gradients import autograd
 from py_wake.validation.lillgrund import wt_x, wt_y, LillgrundSite, SWT2p3_93_65
 
@@ -25,7 +25,7 @@ def test_PyWakeAEPCostModelComponentAdditionalTurbines():
     y = wt_y[:4]
     n_wt = len(x)
     site = LillgrundSite()
-    wf_model = BastankhahGaussian(site, wind_turbines)
+    wf_model = Bastankhah_PorteAgel_2014(site, wind_turbines, k=0.0324555)
     constraint_comp = XYBoundaryConstraint(np.asarray([x, y]).T)
     cost_comp = PyWakeAEPCostModelComponentAdditionalTurbines(
         windFarmModel=wf_model,
@@ -47,12 +47,13 @@ def test_PyWakeAEPCostModelComponentAdditionalTurbines():
     )
 
     cost, _, _ = problem.optimize(disp=True)
-    npt.assert_almost_equal(cost, -3681.3938217871764, decimal=1)
+    npt.assert_almost_equal(cost, -3681.6965308038966, decimal=1)
 
 
 def _chunk_test_component(additional_turbines, windFarmModel=None, **chunks):
     """Small AEP component (4 turbines, 12 wind directions, 3 wind speeds) for the wd_chunks tests"""
-    kwargs = dict(windFarmModel=windFarmModel or BastankhahGaussian(LillgrundSite(), SWT2p3_93_65()), n_wt=4,
+    windFarmModel = windFarmModel or Bastankhah_PorteAgel_2014(LillgrundSite(), SWT2p3_93_65(), k=0.0324555)
+    kwargs = dict(windFarmModel=windFarmModel, n_wt=4,
                   wd=np.arange(0, 360, 30), ws=[6, 9, 12], **chunks)
     if additional_turbines:
         return PyWakeAEPCostModelComponentAdditionalTurbines(
@@ -68,7 +69,7 @@ _chunk_test_inputs = {'x': np.asarray(wt_x[:4]), 'y': np.asarray(wt_y[:4])}
 def test_wd_chunks_reach_pywake(additional_turbines, wd_chunks, monkeypatch):
     # The AEP goes through calc_wt_interaction and the gradient through aep_gradients. Record
     # the wd_chunks of the first call to each, which is the one made by the component.
-    wfm = BastankhahGaussian(LillgrundSite(), SWT2p3_93_65())
+    wfm = Bastankhah_PorteAgel_2014(LillgrundSite(), SWT2p3_93_65(), k=0.0324555)
     received = {}
     for name in ['calc_wt_interaction', 'aep_gradients']:
         def record(*args, _name=name, _method=getattr(wfm, name), **kwargs):
@@ -86,7 +87,7 @@ def test_wd_chunks_reach_pywake(additional_turbines, wd_chunks, monkeypatch):
 @pytest.mark.parametrize('wd_chunks', [5, 12])
 def test_chunked_aep_and_gradients_match_unchunked(additional_turbines, wd_chunks):
     # 12 wind directions in 5 chunks are uneven, in 12 chunks one direction each, where
-    # PyWake must keep the probability weights of the full wind rose. BastankhahGaussian
+    # PyWake must keep the probability weights of the full wind rose. Bastankhah_PorteAgel_2014
     # is a PropagateDownwind model, which evaluates each flow case in a single pass, so
     # the AEP must be identical; iterative models would only agree within their tolerance.
     baseline = _chunk_test_component(additional_turbines)

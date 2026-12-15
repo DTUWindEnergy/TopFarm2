@@ -18,8 +18,12 @@ __all__ = [
     "grid_y_key",
     "plugins",
 ]
+from ._modopt_compat import install_modopt_backend_guard
 from ._version import __version__
 from .constants import x_key, y_key, z_key, type_key, cost_key, grid_x_key, grid_y_key
+
+# Before anything can import openmdao.api (the plugins below may): see topfarm/_modopt_compat.py
+install_modopt_backend_guard()
 
 # Lazily imported API names (kept out of module-level imports so that plain
 # `import topfarm` stays light and does not pull in openmdao).

@@ -166,8 +166,11 @@ def test_named_deflection_and_shear_make_yaw_and_hub_height_matter():
     config = load_preset("aep_layout_basic")
     config["design_variables"].update(yaw={"initial": [0.0] * 9, "lower": -30.0, "upper": 30.0},
                                       z={"initial": [110.0] * 9, "lower": 80.0, "upper": 150.0})
-    with pytest.warns(UserWarning, match="model.deflection_model: is not set"):
+    with pytest.warns(UserWarning) as recorded:
         plain = TopFarmProject(config)
+    messages = [str(w.message) for w in recorded]
+    assert any("model.deflection_model: is not set" in msg for msg in messages)
+    assert any("model.shear_exponent: is not set" in msg for msg in messages)
     config["model"].update(deflection_model="jimenez", shear_exponent=0.1)
     steered = TopFarmProject(config)
     yawed, raised = {"yaw": [25.0] * 9}, {"z": [150.0] * 9}

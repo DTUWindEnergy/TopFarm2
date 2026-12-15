@@ -82,7 +82,7 @@ def objective(form):
 def single_objective(form, current):
     current = current if isinstance(current, str) else ""  # not set, e.g. after a misspelled method
     options = list(OBJECTIVES) if current in OBJECTIVES else [current, *OBJECTIVES]
-    select = form.editor(pn.widgets.Select(name="objective", options=options, sizing_mode="stretch_width",
+    select = form.editor(pn.widgets.Select(label="objective", options=options, sizing_mode="stretch_width",
                                            value=current,
                                            disabled_options=list(PYTHON_ONLY_OBJECTIVES)))
 
@@ -140,7 +140,7 @@ def constraints(form):
     chosen = section_dict(form.config, "constraints")
     parts = []
     for name, constraint in CONSTRAINTS.items():
-        toggle = form.editor(pn.widgets.Checkbox(name=f"{name}: {constraint.help}", value=name in chosen))
+        toggle = form.editor(pn.widgets.Checkbox(label=f"{name}: {constraint.help}", value=name in chosen))
         toggle.param.watch(partial(_toggle, form, chosen, name), "value")
         fields = form.fields(constraint.fields, ("constraints", name)) if name in chosen else []
         parts.append(box(toggle, *fields))
@@ -160,7 +160,7 @@ def optimizer(form):
     settings = section_dict(form.config, "optimizer")
     name = str(settings.get("name", DEFAULT_OPTIMIZER))  # a list or number is shown, and replaced, as text
     options = list(OPTIMIZERS) + ([name] if name not in OPTIMIZERS else [])
-    select = form.editor(pn.widgets.Select(name="name", options=options, value=name, sizing_mode="stretch_width",
+    select = form.editor(pn.widgets.Select(label="name", options=options, value=name, sizing_mode="stretch_width",
                                            disabled_options=[n for n in OPTIMIZERS if not available(n)] +
                                            list(PYTHON_ONLY_OPTIMIZERS)))
 

@@ -22,8 +22,8 @@ def quadratic_app():
     return TopFarmApp(load_preset("quadratic_basic"), "quadratic_basic")
 
 
-def editor(app, name):
-    return next(widget for widget in app.form.editors if widget.name == name)
+def editor(app, label):
+    return next(widget for widget in app.form.editors if widget.label == label)
 
 
 def finish(app):
@@ -72,7 +72,7 @@ def test_edits_are_checked_as_you_type():
     spacing.value_input = "-5"
     assert [issue.path for issue in app.issues] == ["constraints.spacing.min_spacing"]
     assert app.form.markers["constraints.spacing.min_spacing"].visible
-    assert app.nav["constraints"].name == "Constraints (1 error)"
+    assert app.nav["constraints"].label == "Constraints (1 error)"
     assert app.run_button.disabled and app.evaluate_button.disabled
     spacing.value_input = "[1, 2,"
     assert "must be a number or a list of numbers" in app.issues[0].message
@@ -85,7 +85,7 @@ def test_a_check_links_to_its_section():
     app = quadratic_app()
     app.config["seed"] = 3
     app.refresh()
-    assert app.nav["seed"].name == "Seed (1 warning)"
+    assert app.nav["seed"].label == "Seed (1 warning)"
     app.checks.objects[0].objects[0].clicks += 1  # the path button on the warning card
     assert app.section == "seed"
 
@@ -95,10 +95,10 @@ def test_structure_changes_rebuild_the_section():
     app.show_section("objective")
     app.form.editors[0].value = "weighted_sum"  # the method buttons
     assert app.config["objective"] == {"method": "weighted_sum", "terms": [{"name": "aep"}]}
-    next(widget for widget in app.form.editors if widget.name == "Add term").clicks += 1
+    next(widget for widget in app.form.editors if widget.label == "Add term").clicks += 1
     assert [term["name"] for term in app.config["objective"]["terms"]] == ["aep", "npv"]
     app.show_section("model")
-    assert "energy_price (required)" in [widget.name for widget in app.form.editors]
+    assert "energy_price (required)" in [widget.label for widget in app.form.editors]
     app.show_section("optimizer")
     editor(app, "maxiter").value_input = "5"
     editor(app, "name").value = "COBYLA"
@@ -127,7 +127,7 @@ def test_a_malformed_objective_or_optimizer_name_still_opens_its_section():
 def test_switching_the_objective_mode_keeps_the_current_term_names():
     app = TopFarmApp(load_preset("aep_npv_multiobjective"), "aep_npv_multiobjective")
     app.show_section("objective")
-    next(widget for widget in app.form.editors if widget.name == "name (required)").value = "irr"
+    next(widget for widget in app.form.editors if widget.label == "name (required)").value = "irr"
     app.form.editors[0].value = "one objective"
     assert app.config["objective"] == "irr"
 
@@ -138,7 +138,7 @@ def test_keys_the_tables_do_not_know_can_be_removed():
     app = TopFarmApp(config, "typo")
     assert [issue.path for issue in app.issues] == ["model.typo"]
     app.show_section("model")
-    next(widget for widget in app.form.editors if widget.name == "Remove").clicks += 1
+    next(widget for widget in app.form.editors if widget.label == "Remove").clicks += 1
     assert app.issues == [] and "typo" not in app.config["model"]
 
 
@@ -154,7 +154,7 @@ def test_x_and_y_cannot_be_switched_off_and_are_shown_when_missing():
 def test_python_only_settings_are_shown_but_cannot_be_edited():
     app = TopFarmApp(load_preset("aep_layout_basic"), "aep_layout_basic")
     app.show_section("model")
-    names = [widget.name for widget in app.form.editors]
+    names = [widget.label for widget in app.form.editors]
     assert "site" in names and "wind_farm_model" not in names
     app.show_section("objective")
     assert set(editor(app, "objective").disabled_options) == {"custom", "aep_load"}
@@ -335,8 +335,9 @@ def test_study_cases_are_checked_run_and_ranked():
     study.remove_button.clicks += 1
     assert [case["label"] for case in study.cases] == ["seed=1", "COBYLA", "L-BFGS-B"]
     study.workers.value = None  # an emptied box means one worker
-    study.run_button.clicks += 1
-    finish(app)
+    with pytest.warns(UserWarning, match="seed: has no effect on SLSQP"):
+        study.run_button.clicks += 1
+        finish(app)
     table = study.table.value
     assert list(table["status"][:2]) == ["best", "done"]
     assert table["status"][2].startswith("error: ConfigError")

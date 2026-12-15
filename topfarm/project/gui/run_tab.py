@@ -65,13 +65,13 @@ class RunTab:
         self.project = None          # the last run's TopFarmProject
         self.canonical, self.direction = None, "minimize"
         self.values, self.started = [], 0.0
-        self.timeout = pn.widgets.TextInput(name="Stop after (seconds)", placeholder="no limit",
+        self.timeout = pn.widgets.TextInput(label="Stop after (seconds)", placeholder="no limit",
                                             description="Time limit. The run then stops with the last layout it tried.",
                                             sizing_mode="stretch_width")
-        self.folder = pn.widgets.TextInput(name="Save the run to a folder", placeholder="optional, e.g. runs/first",
+        self.folder = pn.widgets.TextInput(label="Save the run to a folder", placeholder="optional, e.g. runs/first",
                                            sizing_mode="stretch_width")
         self.status = text_pane("Press Run to optimize the Setup config.")
-        self.next_button = pn.widgets.Button(name="Start the next run from this result", disabled=True,
+        self.next_button = pn.widgets.Button(label="Start the next run from this result", disabled=True,
                                              description="Use this result's layout as the start layout in Setup.",
                                              sizing_mode="stretch_width")
         self.next_button.on_click(self.start_from_result)

@@ -39,40 +39,40 @@ class StudyTab:
         self.cases = []   # {"label": ..., "changes": {dotted path: value}}, as study.run_study takes them
         self.rows = []    # the last study's result rows, one per case
         self.direction, self.done = "minimize", 0
-        self.kind = pn.widgets.Select(name="Kind of cases", options=list(KINDS), value=KINDS[0], max_width=320,
+        self.kind = pn.widgets.Select(label="Kind of cases", options=list(KINDS), value=KINDS[0], max_width=320,
                                       description="How the cases differ from the setup. Each case is one optimization.",
                                       sizing_mode="stretch_width")
-        self.optimizers = pn.widgets.MultiChoice(name="Optimizers", sizing_mode="stretch_width",
+        self.optimizers = pn.widgets.MultiChoice(label="Optimizers", sizing_mode="stretch_width",
                                                  options=[name for name in OPTIMIZERS if name not in PYTHON_ONLY_OPTIMIZERS])
-        self.path = pn.widgets.AutocompleteInput(name="Setting", placeholder="e.g. constraints.spacing.min_spacing",
+        self.path = pn.widgets.AutocompleteInput(label="Setting", placeholder="e.g. constraints.spacing.min_spacing",
                                                  case_sensitive=False, min_characters=1, restrict=False,
                                                  sizing_mode="stretch_width")
-        self.values = pn.widgets.TextInput(name="Values", placeholder="e.g. [260, 400, 520]",
+        self.values = pn.widgets.TextInput(label="Values", placeholder="e.g. [260, 400, 520]",
                                            sizing_mode="stretch_width")
-        self.seeds = pn.widgets.TextInput(name="Seeds", placeholder="e.g. [1, 2, 3]", sizing_mode="stretch_width")
-        self.starts = pn.widgets.TextInput(name="Number of random start layouts", value="5",
+        self.seeds = pn.widgets.TextInput(label="Seeds", placeholder="e.g. [1, 2, 3]", sizing_mode="stretch_width")
+        self.starts = pn.widgets.TextInput(label="Number of random start layouts", value="5",
                                            sizing_mode="stretch_width")
-        self.start_seed = pn.widgets.TextInput(name="Seed for drawing them", placeholder="optional",
+        self.start_seed = pn.widgets.TextInput(label="Seed for drawing them", placeholder="optional",
                                                sizing_mode="stretch_width")
         self.inputs = {KINDS[0]: [self.optimizers], KINDS[1]: [self.path, self.values], KINDS[2]: [self.seeds],
                        KINDS[3]: [self.starts, self.start_seed], KINDS[4]: []}
         self.input_area = pn.Column(*self.inputs[KINDS[0]], sizing_mode="stretch_width")
         self.kind.param.watch(lambda event: setattr(self.input_area, "objects", self.inputs[event.new]), "value")
-        self.add_button = pn.widgets.Button(name="Add cases", description="Add these cases to the Cases table.")
+        self.add_button = pn.widgets.Button(label="Add cases", description="Add these cases to the Cases table.")
         self.add_button.on_click(self.add)
         self.message = text_pane("")
         self.table = pn.widgets.Tabulator(self.frame(), show_index=False, selectable="checkbox",
                                           editors={"status": None, "value": None, "seconds": None},
                                           layout="fit_data_stretch", sizing_mode="stretch_width")
         self.table.on_edit(self.edited)
-        self.remove_button = pn.widgets.Button(name="Remove selected cases",
+        self.remove_button = pn.widgets.Button(label="Remove selected cases",
                                                description="Remove the cases ticked in the table.")
         self.remove_button.on_click(self.remove)
-        self.workers = pn.widgets.IntInput(name="Workers", value=1, start=1, max_width=160,
+        self.workers = pn.widgets.IntInput(label="Workers", value=1, start=1, max_width=160,
                                            sizing_mode="stretch_width")
-        self.folder = pn.widgets.TextInput(name="Save every case to a folder", placeholder="optional",
+        self.folder = pn.widgets.TextInput(label="Save every case to a folder", placeholder="optional",
                                            sizing_mode="stretch_width")
-        self.run_button = pn.widgets.Button(name="Run study", button_type="primary",
+        self.run_button = pn.widgets.Button(label="Run study", color="primary",
                                             description="Optimize each case; the table shows the results, best marked.")
         self.run_button.on_click(app.idle(self.run))
         self.status = text_pane("")

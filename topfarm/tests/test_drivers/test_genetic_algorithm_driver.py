@@ -3,6 +3,7 @@
 Copied from OpenMDAO 2.5.0 by rink for adequate test coverage
 """
 
+import os
 import unittest
 
 import numpy as np
@@ -112,6 +113,7 @@ class TestSimpleGA(unittest.TestCase):
                 self.add_input('stress', val=np.zeros((3, )))
 
                 self.add_output('weighted', 0.0)
+                self.declare_partials('*', '*', method='fd')
 
             def compute(self, inputs, outputs):
                 obj = inputs['obj']
@@ -178,6 +180,7 @@ class TestSimpleGA(unittest.TestCase):
                 self.add_input('stress', val=np.zeros((3, )))
 
                 self.add_output('weighted', 0.0)
+                self.declare_partials('*', '*', method='fd')
 
             def compute(self, inputs, outputs):
                 obj = inputs['obj']
@@ -235,6 +238,7 @@ class TestSimpleGA(unittest.TestCase):
             def setup(self):
                 self.add_input('x', 1.0)
                 self.add_output('f', 1.0)
+                self.declare_partials('*', '*', method='fd')
 
             def compute(self, inputs, outputs):
                 raise ValueError
@@ -344,6 +348,7 @@ class TestMultiObjectiveSimpleGA(unittest.TestCase):
                 self.add_output('top_area', val=1.0)
                 self.add_output('area', val=1.0)
                 self.add_output('volume', val=1.)
+                self.declare_partials('*', '*', method='fd')
 
             def compute(self, inputs, outputs):
                 length = inputs['length']
@@ -449,6 +454,7 @@ class TestConstrainedSimpleGA(unittest.TestCase):
 
                 self.add_output('Area', val=1.0)
                 self.add_output('Volume', val=1.0)
+                self.declare_partials('*', '*', method='fd')
 
             def compute(self, inputs, outputs):
                 radius = inputs['radius']
@@ -501,6 +507,7 @@ class TestConstrainedSimpleGA(unittest.TestCase):
 
                 self.add_output('Area', val=1.0)
                 self.add_output('Volume', val=1.0)
+                self.declare_partials('*', '*', method='fd')
 
             def compute(self, inputs, outputs):
                 radius = inputs['radius']
@@ -553,6 +560,7 @@ class TestConstrainedSimpleGA(unittest.TestCase):
 
                 self.add_output('Area', val=1.0)
                 self.add_output('Volume', val=1.0)
+                self.declare_partials('*', '*', method='fd')
 
             def compute(self, inputs, outputs):
                 radius = inputs['radius']
@@ -596,16 +604,17 @@ class TestConstrainedSimpleGA(unittest.TestCase):
 class TestFeatureSimpleGA(unittest.TestCase):
 
     def setUp(self):
-        import numpy as np
         np.random.seed(1)
-
-        import os
+        self._prev_seed = os.environ.get('SimpleGADriver_seed')
         os.environ['SimpleGADriver_seed'] = '11'
 
-    def test_basic(self):
-        from openmdao.api import Problem, Group, IndepVarComp, SimpleGADriver
-        from openmdao.test_suite.components.branin import Branin
+    def tearDown(self):
+        if self._prev_seed is None:
+            os.environ.pop('SimpleGADriver_seed', None)
+        else:
+            os.environ['SimpleGADriver_seed'] = self._prev_seed
 
+    def test_basic(self):
         prob = Problem()
         model = prob.model = Group()
 
@@ -632,9 +641,6 @@ class TestFeatureSimpleGA(unittest.TestCase):
         print('p1.xC', prob['p1.xC'])
 
     def test_basic_with_assert(self):
-        from openmdao.api import Problem, Group, IndepVarComp, SimpleGADriver
-        from openmdao.test_suite.components.branin import Branin
-
         prob = Problem()
         model = prob.model = Group()
 
@@ -661,9 +667,6 @@ class TestFeatureSimpleGA(unittest.TestCase):
         np.testing.assert_allclose(prob['comp.f'], 0.49399549, 1e-4)
 
     def test_option_max_gen(self):
-        from openmdao.api import Problem, Group, IndepVarComp, SimpleGADriver
-        from openmdao.test_suite.components.branin import Branin
-
         prob = Problem()
         model = prob.model = Group()
 
@@ -691,9 +694,6 @@ class TestFeatureSimpleGA(unittest.TestCase):
         print('p1.xC', prob['p1.xC'])
 
     def test_option_pop_size(self):
-        from openmdao.api import Problem, Group, IndepVarComp, SimpleGADriver
-        from openmdao.test_suite.components.branin import Branin
-
         prob = Problem()
         model = prob.model = Group()
 
@@ -721,8 +721,6 @@ class TestFeatureSimpleGA(unittest.TestCase):
         print('p1.xC', prob['p1.xC'])
 
     def test_constrained_with_penalty(self):
-        from openmdao.api import ExplicitComponent, Problem, IndepVarComp, SimpleGADriver
-
         class Cylinder(ExplicitComponent):
             """Main class"""
 
@@ -732,6 +730,7 @@ class TestFeatureSimpleGA(unittest.TestCase):
 
                 self.add_output('Area', val=1.0)
                 self.add_output('Volume', val=1.0)
+                self.declare_partials('*', '*', method='fd')
 
             def compute(self, inputs, outputs):
                 radius = inputs['radius']

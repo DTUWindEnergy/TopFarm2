@@ -61,7 +61,8 @@ def test_case_builders_and_parallel_studies_keep_case_order(tmp_path):
     assert sorted(path.name for path in tmp_path.iterdir()) == ["001_slsqp", "002_doe-lhs", "study.json"]
     labels = [row["label"] for row in project.parameter_sweep("constraints.spacing.min_spacing", [50.0, 150.0])]
     assert labels == ["min_spacing=50.0", "min_spacing=150.0"]
-    assert [row["label"] for row in project.seed_repeats([0, 1])] == ["seed=0", "seed=1"]
+    with pytest.warns(UserWarning, match="seed: has no effect on SLSQP"):
+        assert [row["label"] for row in project.seed_repeats([0, 1])] == ["seed=0", "seed=1"]
 
 
 def test_cancel_stops_a_running_case_and_skips_the_rest():

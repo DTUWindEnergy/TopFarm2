@@ -3,9 +3,9 @@
 from numpy import array as npa
 
 from py_wake.examples.data.iea37 import iea37_path
-from py_wake.examples.data.iea37._iea37 import IEA37Site, IEA37_WindTurbines
+from py_wake.examples.data.iea37._iea37 import IEA37Site
 from py_wake.examples.data.iea37.iea37_reader import read_iea37_windturbine
-from py_wake.deficit_models.gaussian import IEA37SimpleBastankhahGaussian
+from py_wake.literature.iea37_case_study1 import IEA37CaseStudy1
 
 from topfarm.constraint_components.spacing import SpacingConstraint
 from topfarm.constraint_components.boundary import CircleBoundaryConstraint
@@ -47,9 +47,7 @@ def get_iea37_constraints(n_wt=9):
 def get_iea37_cost(n_wt=9):
     """Cost component that wraps the IEA 37 AEP calculator"""
     wd = npa(range(16)) * 22.5  # only 16 bins
-    site = IEA37Site(n_wt)
-    wind_turbines = IEA37_WindTurbines()
-    wake_model = IEA37SimpleBastankhahGaussian(site, wind_turbines)
+    wake_model = IEA37CaseStudy1(n_wt)
     return PyWakeAEPCostModelComponent(wake_model, n_wt, wd=wd)
 
 

@@ -7,6 +7,7 @@ from topfarm.drivers.stochastic_gradient_descent_driver import SGDDriver
 import numpy as np
 import openmdao
 import scipy
+import warnings
 from typing import Dict, List, Optional
 
 
@@ -139,6 +140,17 @@ class EasyScipyOptimizeDriver(ScipyOptimizeDriver, EasyDriverBase):
     @property
     def supports_expected_cost(self):
         return not (openmdao.__version__ == '2.6.0' and self.options['optimizer'] == 'COBYLA')
+
+    def run(self):
+        if self.options['optimizer'] == 'L-BFGS-B':
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    'ignore',
+                    message='Unknown solver options: disp',
+                    category=scipy.optimize.OptimizeWarning,
+                )
+                return super().run()
+        return super().run()
 
     def _get_name(self):
         """Override to add str"""
