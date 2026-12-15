@@ -31,7 +31,10 @@ from topfarm.easy_drivers import EasyScipyOptimizeDriver
 from topfarm.constraint_components.spacing import SpacingConstraint
 from topfarm.constraint_components.boundary import XYBoundaryConstraint
 
-n_wt = 4
+# Start with a layout that satisfies the 200 m minimum spacing.
+x0 = np.array([300.0, 700.0, 700.0, 300.0])
+y0 = np.array([300.0, 300.0, 700.0, 700.0])
+n_wt = len(x0)
 boundary = [(0, 0), (1000, 0), (1000, 1000), (0, 1000)]
 
 def aep_func(x, y, **kwargs):
@@ -39,9 +42,10 @@ def aep_func(x, y, **kwargs):
     return 4e6 - np.sum((x - 500)**2 + (y - 500)**2)
 
 problem = TopFarmProblem(
-    design_vars={'x': (np.zeros(n_wt), 0, 1000), 'y': (np.zeros(n_wt), 0, 1000)},
+    design_vars={'x': (x0, 0, 1000), 'y': (y0, 0, 1000)},
     cost_comp=CostModelComponent(['x', 'y'], n_wt, aep_func, maximize=True),
     constraints=[SpacingConstraint(200), XYBoundaryConstraint(boundary)],
+    expected_cost=4e6,  # Scale the objective for SLSQP.
     driver=EasyScipyOptimizeDriver(),
 )
 cost, state, recorder = problem.optimize()
