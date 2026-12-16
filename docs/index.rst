@@ -44,7 +44,7 @@ Source code repository and issue tracker:
 
 Documentation:
     `GitLab Pages <https://topfarm.pages.windenergy.dtu.dk/TopFarm2>`_
-    (mirror: `Read the Docs <https://topfarm2.readthedocs.io>`_)
+    (mirror: `Read the Docs <https://topfarm.readthedocs.io>`_)
 
 License:
     `MIT <https://gitlab.windenergy.dtu.dk/TOPFARM/TopFarm2/blob/main/LICENSE>`_

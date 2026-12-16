@@ -72,7 +72,7 @@ The source code and issue tracker are hosted on [GitLab](https://gitlab.windener
 ### Documentation
 
 Full documentation, notebooks, and examples are at:
-**https://topfarm.pages.windenergy.dtu.dk/TopFarm2** (mirror: [Read the Docs](https://topfarm2.readthedocs.io))
+**https://topfarm.pages.windenergy.dtu.dk/TopFarm2** (mirror: [Read the Docs](https://topfarm.readthedocs.io))
 
 ### Contributing
 

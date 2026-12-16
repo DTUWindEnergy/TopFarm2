@@ -208,7 +208,7 @@ linkcheck_ignore = [
     # refuses automated requests (403)
     r'^https://www\.sciencedirect\.com/',
     # the Read the Docs mirror (.readthedocs.yaml) has no project on readthedocs.org yet; remove once it's up
-    r'^https://topfarm2\.readthedocs\.io',
+    r'^https://topfarm\.readthedocs\.io',
 ]
 
 # -- Options for HTML output ----------------------------------------------
