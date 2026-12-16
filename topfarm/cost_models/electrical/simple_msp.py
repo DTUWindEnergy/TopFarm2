@@ -1,6 +1,6 @@
 import topfarm
 import openmdao.api as om
-from topfarm.cost_models.utils.spanning_tree import mst
+from topfarm.cost_models.utils.spanning_tree import mst_edges
 from topfarm.cost_models.cost_model_wrappers import CostModelComponent
 from topfarm.plotting import XYPlotComp
 from IPython.display import display
@@ -23,27 +23,37 @@ class ElNetLength(ElNetComp):
         super().setup()
         self.add_output('elnet_length', 0.0)  # units='m'
 
-        # Note that this component is NOT derivative friendly, as the
-        # electrical layout will jump from one turbine to another in a non-
-        # continuous manner if you move the turbines
-        self.declare_partials('elnet_length', [topfarm.x_key, topfarm.y_key],
-                              method='fd')
+        # The partials are exact, but the length is not smooth: its gradient
+        # jumps wherever moving the turbines changes the tree topology
+        self.declare_partials('elnet_length', [topfarm.x_key, topfarm.y_key])
 
     def compute(self, inputs, outputs):
+        _, lengths = mst_edges(inputs[topfarm.x_key], inputs[topfarm.y_key])
+        outputs['elnet_length'] = lengths.sum()
+
+    def compute_partials(self, inputs, J):
         x, y = inputs[topfarm.x_key], inputs[topfarm.y_key]
-        elnet_layout = mst(x, y)
-        outputs['elnet_length'] = sum(list(elnet_layout.values()))
+        edges, lengths = mst_edges(x, y)
+        i, j = edges.T
+        # The length's gradient with respect to a turbine's position is the sum
+        # of the unit vectors from its neighbours in the tree to it. Zero-length
+        # edges (coincident turbines) have x[i] - x[j] = 0, so dividing them by
+        # 1 instead keeps them out of the gradient.
+        lengths = np.where(lengths > 0, lengths, 1.0)
+        ux, uy = (x[i] - x[j]) / lengths, (y[i] - y[j]) / lengths
+        n_wt = len(x)
+        J['elnet_length', topfarm.x_key] = np.bincount(i, ux, n_wt) - np.bincount(j, ux, n_wt)
+        J['elnet_length', topfarm.y_key] = np.bincount(i, uy, n_wt) - np.bincount(j, uy, n_wt)
 
 
 class PlotElNet(ElNetComp):
     def compute(self, inputs, outputs):
         x, y = inputs[topfarm.x_key], inputs[topfarm.y_key]
-        elnet_layout = mst(x, y)
-        indices = np.array(list(elnet_layout.keys())).T
-        plt.plot(x[indices], y[indices], color='r')
+        edges, lengths = mst_edges(x, y)
+        plt.plot(x[edges.T], y[edges.T], color='r')
         plt.plot(x, y, 'o')
         plt.axis('equal')
-        plt.title(f'Total Length = {sum(list(elnet_layout.values()))}')
+        plt.title(f'Total Length = {lengths.sum()}')
 
 
 class ElNetCost(CostModelComponent):
@@ -68,9 +78,8 @@ class XYElPlotComp(XYPlotComp):
     """Plotting component for turbine locations"""
 
     def plot_current_position(self, x, y):
-        elnet_layout = mst(x, y)
-        indices = np.array(list(elnet_layout.keys())).T
-        plt.plot(x[indices], y[indices], color='r')
+        edges, _ = mst_edges(x, y)
+        self.ax.plot(x[edges.T], y[edges.T], color='r')
         for c, x_, y_ in zip(self.colors, x, y):
             self.ax.plot(x_, y_, 'o', color=c, ms=5)
             self.ax.plot(x_, y_, 'xk', ms=4)
@@ -87,9 +96,8 @@ class XYCablePlotComp(XYPlotComp):
         XYPlotComp.__init__(self, ax=ax)
 
     def plot_current_position(self, x, y):
-        elnet_layout = mst(x, y)
-        indices = np.array(list(elnet_layout.keys())).T
-        self.ax.plot(x[indices], y[indices], color='r')
+        edges, _ = mst_edges(x, y)
+        self.ax.plot(x[edges.T], y[edges.T], color='r')
         XYPlotComp.plot_current_position(self, x, y)
 
     def compute(self, inputs, outputs):

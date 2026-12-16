@@ -1,105 +1,71 @@
-from numpy import argmin, array, sqrt
-import sys
-from scipy.sparse.csgraph import minimum_spanning_tree
 import numpy as np
-from numpy import newaxis as na
+from scipy.sparse import coo_array, csr_array
+from scipy.sparse.csgraph import minimum_spanning_tree
+from scipy.spatial import Delaunay, QhullError
 
 
-def mst(x, y):
-    d_ij = np.hypot(x - x[:, na], y - y[:, na])
-    Tcsr = minimum_spanning_tree(d_ij)
-    sp = (Tcsr.toarray())
-    return {tuple(i): sp[tuple(i)] for i in np.argwhere(sp)}
+def mst_edges(x, y):
+    """Euclidean minimum spanning tree connecting the points (x, y).
 
-
-def spanning_tree(X, Y):
-    sys.stderr.write("spanning_tree() is deprecated; use mst instead\n")
-
-    """
-    Calculate a minimum spanning tree distance for a layout.
-    Minimum spanning tree heuristic algorithm from Topfarm0.
+    The tree is computed on the Delaunay edges, which contain it, so the cost is
+    O(n log n) rather than the O(n^2) of the complete graph. Degenerate layouts
+    (all points collinear, or nearly coincident points) fall back to the
+    complete graph. Coincident points are connected with zero-length edges.
 
     Parameters
     ----------
-    x, y: ndarray([n_wt])
-            X,Y positions of the wind turbines
+    x, y: array_like([n_wt])
+        X,Y positions of the wind turbines
 
-    :return: connections: dict of keys (i_wt, j_wt) and value the distance between the two wind turbine index
-
-    the total cable length is simply sum(list(connections.values()))
+    Returns
+    -------
+    edges: ndarray([n_wt - 1, 2], int)
+        Pairs of wind turbine indices (i_wt, j_wt), with i_wt < j_wt
+    lengths: ndarray([n_wt - 1])
+        Length of each edge
     """
-    n_wt = len(X)
-    # X, Y = positions[:,0], positions[:,1]
+    xy = np.column_stack((np.ravel(x), np.ravel(y))).astype(float)
+    n = len(xy)
+    try:
+        tri = Delaunay(xy) if n >= 3 else None
+    except QhullError:  # all points collinear
+        tri = None
+    if tri is not None and len(tri.coplanar) == 0:
+        # Every point is a vertex of the triangulation. Its adjacency in CSR form
+        # lists each edge once per direction, and scipy's MST takes the smaller
+        # of graph[i, j] and graph[j, i].
+        indptr, j = tri.vertex_neighbor_vertices
+        i = np.repeat(np.arange(n), np.diff(indptr))
+        graph = csr_array((np.hypot(*(xy[i] - xy[j]).T), j, indptr), shape=(n, n))
+    else:
+        unique_xy, first, inverse = np.unique(xy, axis=0, return_index=True, return_inverse=True)
+        if len(unique_xy) < n:
+            # Coincident points, which qhull leaves out and scipy cannot link
+            # (it reads zero weights as missing edges): connect the distinct
+            # points, then attach each duplicate to its first occurrence.
+            edges, lengths = mst_edges(*unique_xy.T)
+            duplicate = np.flatnonzero(first[inverse] != np.arange(n))
+            edges = np.vstack((first[edges], np.column_stack((first[inverse[duplicate]], duplicate))))
+            edges.sort(axis=1)
+            return edges, np.concatenate((lengths, np.zeros(len(duplicate))))
+        # fewer than 3 points, all collinear, or nearly coincident points that
+        # qhull leaves out of the triangulation
+        i, j = np.triu_indices(n, 1)
+        graph = coo_array((np.hypot(*(xy[i] - xy[j]).T), (i, j)), shape=(n, n))
+    tree = minimum_spanning_tree(graph).tocoo()
+    edges = np.column_stack((tree.row, tree.col))
+    edges.sort(axis=1)
+    return edges, tree.data
 
-    def dist(i, j):
-        return sqrt((X[i] - X[j])**2.0 + (Y[i] - Y[j])**2.0)
 
-    turblist = range(n_wt)
-    connections = {}
-    islands = []
+def mst(x, y):
+    """Euclidean minimum spanning tree connecting the points (x, y).
 
-    # Look for the smallest connections, and cluster them together.
-    for i_wt in turblist:
-        not_i_wt = list(filter(lambda x: x != i_wt, turblist))
-        distances = sqrt((X[not_i_wt] - X[i_wt])**2.0 + (Y[not_i_wt] - Y[i_wt])**2.0)
-        id = argmin(distances)
-        closest_wt = not_i_wt[id]
+    Returns
+    -------
+    connections: dict of keys (i_wt, j_wt) and value the distance between the two wind turbines
 
-        # Add the connection to the structure
-        connections[(i_wt, closest_wt)] = distances[id]
-        #   connections{closest_wt}(end+1) = i_wt
-
-        # Add the turbine to an island
-        found = False
-        for iIS, island in enumerate(islands):
-            # Check if it's nearest turbine is already in an island
-            if closest_wt in island or i_wt in island:
-                # Check if we have already found that the turbine pair is part of an island
-                if found:
-                    # Those two islands are connected (iIs & id_island)
-                    # let's merge them
-                    island += filter(lambda x: x != i_wt and x != closest_wt, islands[id_island])
-                    del islands[id_island]
-
-                found = True
-                id_island = iIS
-                # If the current wt is not in the island
-                if i_wt not in island:
-                    # Add it to the island
-                    island.append(i_wt)
-
-                # If the closest_wt is not in the island
-                if closest_wt not in island:
-                    # Add it to the island
-                    island.append(closest_wt)
-
-        # If no island connected to the turbine pair has been found,
-        # then we create a new one
-        if not found:
-            # Create a new island
-            islands.append([i_wt, closest_wt])
-
-    # Connect the islands together
-
-    while len(islands) > 1:
-        # Look for the closest turbine that is not in the first island
-        dist_list = array([[dist(i_wt, j_wt), i_wt, j_wt]
-                           for i_wt in islands[0]
-                           for j_wt in turblist
-                           if j_wt not in islands[0]])
-        amin = argmin(dist_list[:, 0])
-        i_wt = int(dist_list[amin, 1])
-        j_wt = int(dist_list[amin, 2])
-
-        # Add the connection to the structure
-        if (i_wt, j_wt) not in connections and (j_wt, i_wt) not in connections:
-            connections[(i_wt, j_wt)] = dist_list[amin, 0]
-        # if i_wt not in connections[j_wt]:
-        #    connections[j_wt].append(i_wt)
-
-        for i, island in enumerate(islands):
-            if j_wt in island:
-                islands[0] += island
-                del islands[i]
-
-    return connections
+    the total cable length is simply sum(connections.values())
+    """
+    edges, lengths = mst_edges(x, y)
+    return {(i, j): d for (i, j), d in zip(edges.tolist(), lengths.tolist())}
